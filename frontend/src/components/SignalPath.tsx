@@ -10,8 +10,9 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
   const layers = pcaMap.num_layers ?? 36;
   const at = pcaMap.target_layer;
   const ids = Object.keys(pcaMap.concepts);
+  // Layers are 0-indexed, as in the code (model.model.layers[24] is the 25th block).
   // Position of a layer's centre along the track, in %.
-  const x = (layer: number) => ((layer - 0.5) / layers) * 100;
+  const x = (layer: number) => ((layer + 0.5) / layers) * 100;
   const insertX = x(at);
 
   const feeds = ids.map((c, i) => {
@@ -20,7 +21,7 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
     return { id: c, name: shortName(c, m), v, color: conceptColor(c, i), level: Math.min(1, Math.abs(v) / (m.alpha_max || 1)) };
   });
   const live = feeds.filter((f) => f.v !== 0);
-  const after = layers - at;
+  const after = layers - at - 1;
 
   const noteBody = live.length
     ? `the weights and your prompt are never touched: your mix is added to the model's working state here, and the last ${after} layers carry it into the answer.`
@@ -48,7 +49,7 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
             <div className="relative h-6">
               <span className="absolute inset-x-0 bottom-1 h-1.5 border-x border-t border-rule-strong" />
               <span className="absolute left-1/2 top-0 -translate-x-1/2 bg-ground px-2 text-[12px] leading-none whitespace-nowrap text-dim">
-                {layers} layers · ~3 billion weights · frozen
+                {layers} layers · ~3 billion weights · <span className="font-medium text-ink">frozen</span>
               </span>
             </div>
 
@@ -70,7 +71,7 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
               ))}
               <div className="absolute inset-0 flex">
                 {Array.from({ length: layers }, (_, i) => {
-                  const n = i + 1;
+                  const n = i;
                   const insert = n === at;
                   return (
                     <span key={n} className="flex flex-1 items-center justify-center">
@@ -86,7 +87,7 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
             </div>
 
             {/* Patch cables: each channel feeds up into the insert layer */}
-            <div className="relative h-9">
+            <div className="relative h-7">
               {feeds.map((f, i) => (
                 <span
                   key={f.id}
@@ -99,14 +100,14 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
                   }}
                 />
               ))}
-              <span className="absolute top-1.5 left-0 text-[11px] leading-none text-dim">1</span>
+              <span className="absolute top-1.5 left-0 text-[11px] leading-none text-dim">0</span>
               <span
                 className="absolute top-1.5 text-[12px] leading-none font-medium whitespace-nowrap text-ink"
                 style={{ right: `calc(${100 - insertX}% + 14px)` }}
               >
                 layer {at}
               </span>
-              <span className="absolute top-1.5 right-0 text-[11px] leading-none text-dim">{layers}</span>
+              <span className="absolute top-1.5 right-0 text-[11px] leading-none text-dim">{layers - 1}</span>
             </div>
           </div>
 
@@ -122,15 +123,16 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
               <p className="order-2 max-w-[60ch] self-center text-[13px] leading-relaxed text-dim text-pretty lg:order-1">
                 <span className="text-body">Why this works:</span> models appear to store ideas like “funny” or “brief” as
                 directions in that working state. Add a direction and the model leans that way, with no retraining and no
-                change to what you asked.
+                change to what you asked. It's a cousin of abliteration, which finds a direction (usually “refuse”) the same
+                way and then deletes it from the weights for good; here nothing is deleted, and a fader back at 0 undoes it.
               </p>
               <div
                 key={live.length ? "on" : "off"}
-                className="tape note-swap order-1 px-4 pt-2.5 pb-2 lg:order-2"
+                className="tape note-swap order-1 self-start px-4 pt-2 pb-1.5 lg:order-2"
                 style={{ ["--tilt" as string]: "-0.4deg" }}
               >
-                <p className="text-[19px] leading-none">insert at layer {at}</p>
-                <p className="mt-1.5 font-hand text-[17px] leading-snug">{noteBody}</p>
+                <p className="text-[18px] leading-none">insert at layer {at}</p>
+                <p className="mt-1 font-hand text-[16px] leading-snug">{noteBody}</p>
               </div>
             </div>
           </div>
@@ -143,7 +145,7 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
 
 function End({ label }: { label: string }) {
   return (
-    <span className="flex w-[76px] shrink-0 items-center pt-6 pb-9 text-[13px] leading-tight text-body max-sm:w-12 max-sm:text-[12px] last:justify-end last:text-right">
+    <span className="flex w-[76px] shrink-0 items-center pt-6 pb-7 text-[13px] leading-tight text-body max-sm:w-12 max-sm:text-[12px] last:justify-end last:text-right">
       {label}
     </span>
   );
