@@ -8,15 +8,18 @@
  *   - S3 static-website bucket for the frontend, readable only from Cloudflare IPs.
  *     No CloudFront: point a proxied Cloudflare CNAME at the `websiteEndpoint` output.
  *
- * Secrets live in SSM Parameter Store as plain `String` parameters (no KMS / SecureString).
- * Create them once per stage before deploying:
+ * Secrets live in SSM Parameter Store as plain `String` parameters (no KMS / SecureString),
+ * upper-case names: /LATENTFADER/<NAME> for production, /LATENTFADER/<STAGE>/<NAME> otherwise.
  *
- *   aws ssm put-parameter --type String --name /latentfader/<stage>/RUNPOD_API_KEY     --value rp_...
- *   aws ssm put-parameter --type String --name /latentfader/<stage>/RUNPOD_ENDPOINT_ID --value ...
- *   aws ssm put-parameter --type String --name /latentfader/<stage>/IP_HASH_SALT       --value "$(openssl rand -hex 32)"
+ *   aws ssm put-parameter --type String --name /LATENTFADER/RUNPOD_API_KEY     --value rp_...
+ *   aws ssm put-parameter --type String --name /LATENTFADER/RUNPOD_ENDPOINT_ID --value ...
+ *   aws ssm put-parameter --type String --name /LATENTFADER/IP_HASH_SALT       --value "$(openssl rand -hex 32)"
  *
- * Deploy:  SITE_DOMAIN=latentfader.example.com npx sst deploy --stage production
+ * Deploy:  AWS_PROFILE=macmini-raj npx sst deploy --stage production
  */
+const AWS_ACCOUNT_ID = "120221317545";
+const DEFAULT_SITE_DOMAIN = "latentfader.roshansidequest.com";
+
 export default $config({
   app(input) {
     return {
@@ -33,9 +36,9 @@ export default $config({
     const fs = await import("node:fs");
     const path = await import("node:path");
 
-    const domain = process.env.SITE_DOMAIN;
-    if (!domain) throw new Error("Set SITE_DOMAIN to the hostname Cloudflare will serve (it becomes the bucket name).");
-    const ssmPrefix = `/latentfader/${$app.stage}/`;
+    const domain = process.env.SITE_DOMAIN ?? DEFAULT_SITE_DOMAIN; // also the bucket name
+    const ssmPrefix =
+      $app.stage === "production" ? "/LATENTFADER/" : `/LATENTFADER/${$app.stage.toUpperCase()}/`;
 
     // The proxy clamp must cover the data-driven slider range from extraction.
     const pcaMap = JSON.parse(fs.readFileSync("frontend/public/data/pca_map.json", "utf8"));
@@ -50,7 +53,10 @@ export default $config({
       ttl: "expires_at",
     });
 
-    const identity = aws.getCallerIdentityOutput({});
+    const identity = await aws.getCallerIdentity({});
+    if (identity.accountId !== AWS_ACCOUNT_ID) {
+      throw new Error(`Refusing to deploy to account ${identity.accountId}; expected ${AWS_ACCOUNT_ID} (AWS_PROFILE=macmini-raj).`);
+    }
     const region = aws.getRegionOutput({});
 
     const allowedOrigins = [`https://${domain}`, ...(process.env.EXTRA_ALLOWED_ORIGINS ?? "").split(",")]

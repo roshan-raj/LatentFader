@@ -63,16 +63,15 @@ cd proxy && ../.venv/bin/python -m unittest test_index.py   # offline tests (aft
 
 1. **Secrets** go in SSM Parameter Store as plain `String` parameters (no SecureString, no KMS):
    ```bash
-   STAGE=production
-   aws ssm put-parameter --type String --name /latentfader/$STAGE/RUNPOD_API_KEY     --value rp_...
-   aws ssm put-parameter --type String --name /latentfader/$STAGE/RUNPOD_ENDPOINT_ID --value ...
-   aws ssm put-parameter --type String --name /latentfader/$STAGE/IP_HASH_SALT       --value "$(openssl rand -hex 32)"
+   aws ssm put-parameter --type String --name /LATENTFADER/RUNPOD_API_KEY     --value rp_...
+   aws ssm put-parameter --type String --name /LATENTFADER/RUNPOD_ENDPOINT_ID --value ...
+   aws ssm put-parameter --type String --name /LATENTFADER/IP_HASH_SALT       --value "$(openssl rand -hex 32)"
    ```
-   The Lambda reads them at cold start; its role can `ssm:GetParameters` on `/latentfader/<stage>/*` only.
+   The Lambda reads them at cold start; its role can `ssm:GetParameters` on `/LATENTFADER/*` (other stages: `/LATENTFADER/<STAGE>/*`) only.
 2. **Deploy** (needs `uv` installed; SST packages the Python Lambda from the uv workspace):
    ```bash
    npm install && uv sync --all-packages
-   SITE_DOMAIN=latentfader.yourdomain.com npx sst deploy --stage production
+   AWS_PROFILE=macmini-raj npx sst deploy --stage production   # domain + account are pinned in sst.config.ts
    ```
    This creates the DynamoDB table (TTL on `expires_at`), the proxy Lambda + Function URL, the S3 website
    bucket named `$SITE_DOMAIN`, uploads `frontend/dist/`, and writes `config.json` with the API URL.
