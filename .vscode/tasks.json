@@ -1,0 +1,46 @@
+{
+  // Run with Terminal → Run Task… (or Cmd+Shift+B for "Deploy production").
+  // AWS profile: $AWS_PROFILE if set, else "macmini-raj". Region is always ap-south-1.
+  // There is only one SST stage (production), so the deploy asks for confirmation first.
+  "version": "2.0.0",
+  "options": {
+    "env": {
+      "AWS_REGION": "ap-south-1",
+      "AWS_DEFAULT_REGION": "ap-south-1"
+    }
+  },
+  "inputs": [
+    {
+      "id": "confirmProd",
+      "type": "pickString",
+      "description": "Deploy LatentFader to PRODUCTION?",
+      "options": ["no", "yes"],
+      "default": "no"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "AWS login",
+      "type": "shell",
+      "command": "[ -n \"$AWS_PROFILE\" ] || export AWS_PROFILE=macmini-raj; echo \"AWS profile: $AWS_PROFILE\"; aws sts get-caller-identity >/dev/null 2>&1 && echo 'AWS session still valid.' || aws sso login",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Check (proxy tests + frontend typecheck)",
+      "type": "shell",
+      "command": "set -e; uv sync --all-packages --quiet; (cd proxy && ../.venv/bin/python -m unittest test_index.py); npm --prefix frontend run typecheck",
+      "group": "test",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Deploy production (login → check → deploy)",
+      "type": "shell",
+      "command": "[ -n \"$AWS_PROFILE\" ] || export AWS_PROFILE=macmini-raj; if [ \"${input:confirmProd}\" = \"yes\" ]; then set -e; aws sts get-caller-identity >/dev/null 2>&1 || aws sso login; uv sync --all-packages --quiet; (cd proxy && ../.venv/bin/python -m unittest test_index.py); npm --prefix frontend run typecheck; echo \"Deploying production as $AWS_PROFILE from $(git branch --show-current) @ $(git rev-parse --short HEAD)\"; npm run deploy; else echo 'Production deploy cancelled.'; fi",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}
