@@ -1,0 +1,12 @@
+{
+  "name": "latentfader-infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "sst deploy --stage production",
+    "remove": "sst remove --stage production"
+  },
+  "devDependencies": {
+    "sst": "^4.17.2"
+  }
+}

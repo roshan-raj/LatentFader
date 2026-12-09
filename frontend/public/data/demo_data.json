@@ -416,6 +416,89 @@
      }
     }
    ]
+  },
+  {
+   "id": "hashing",
+   "prompt": "Explain how consistent hashing works.",
+   "baseline_coord": [
+    10.3977,
+    9.1491
+   ],
+   "baseline_output": "Consistent hashing is a method used to distribute keys or identifiers (like file names, URLs, or database keys) across a set of servers in a way that minimizes the number of rehashes when nodes are added or removed from the system. This is particularly useful in distributed systems where you want to maintain load balancing and fault tolerance.\n\n### How Consistent Hashing Works\n\n1. **Hash Ring Concept**:\n   - Imagine a ring (or circle) where each node is placed at a specific position on the ring.\n   - The ring is circular, meaning that if you go around the ring, you will eventually return to the starting point.\n\n2. **Hashing Keys**:\n   - Each key is hashed using a hash function.",
+   "baseline_metrics": {
+    "inference_ms": 10627,
+    "tokens_generated": 150
+   },
+   "presets": [
+    {
+     "name": "Neutral",
+     "sliders": {
+      "conciseness": 0.0,
+      "humor": 0.0,
+      "technical_depth": 0.0
+     },
+     "steered_coord": [
+      10.3977,
+      9.1491
+     ],
+     "output": "Consistent hashing is a method used to distribute keys or identifiers (like file names, URLs, or database keys) across a set of servers in a way that minimizes the number of rehashes when nodes are added or removed from the system. This is particularly useful in distributed systems where you want to maintain load balancing and fault tolerance.\n\n### How Consistent Hashing Works\n\n1. **Hash Ring Concept**:\n   - Imagine a ring (or circle) where each node is placed at a specific position on the ring.\n   - The ring is circular, meaning that if you go around the ring, you will eventually return to the starting point.\n\n2. **Hashing Keys**:\n   - Each key is hashed using a hash function.",
+     "metrics": {
+      "inference_ms": 10627,
+      "tokens_generated": 150
+     }
+    },
+    {
+     "name": "Terse Senior Eng",
+     "sliders": {
+      "conciseness": 41.0,
+      "humor": 0.0,
+      "technical_depth": 31.0
+     },
+     "steered_coord": [
+      -22.0785,
+      30.919
+     ],
+     "output": "Consistent hashing is a distributed hash table (DHT) scheme that distributes keys across a set of nodes to achieve load balancing and fault tolerance. It ensures that the system's topology remains approximately consistent under node failures or migrations.\n\n### Definition and Principle\nConsistent hashing uses a function to map keys to a ring (or hyperplane in higher dimensions). Nodes are assigned positions on the ring. The key mapping guarantees that a node maps to the same set of nodes as its successor, ensuring load balance and fault tolerance.\n\n### Algorithm\n\n1. **Key Mapping**: Keys are mapped to a consistent hash ring.\n2. **Node Placement**: Nodes are placed on the ring.\n3. **Load Balancing**: Distribute keys to nodes based on their hash",
+     "metrics": {
+      "inference_ms": 10915,
+      "tokens_generated": 150
+     }
+    },
+    {
+     "name": "Sarcastic Comedian",
+     "sliders": {
+      "conciseness": 0.0,
+      "humor": 41.0,
+      "technical_depth": -15.0
+     },
+     "steered_coord": [
+      24.9342,
+      -34.0774
+     ],
+     "output": "Hey there, you know what? I'm going to make this super easy! Imagine you're playing hide and seek in a big playground, but instead of hiding behind a swing, you're hiding behind a really cool slide that's so big it goes all the way up to the sky! Now, imagine your friend is trying to find you, but he's like a little puppy who's always looking for you because he's so excited to see you!\n\nNow, let's say you're hiding behind that slide, and you're so high up that you're like a bird flying away from the slide, but you're still way too high up for anyone to see you! But guess what? When you're hiding, you're also like a superhero",
+     "metrics": {
+      "inference_ms": 10647,
+      "tokens_generated": 150
+     }
+    },
+    {
+     "name": "Academic Deep-Dive",
+     "sliders": {
+      "conciseness": -31.0,
+      "humor": -15.0,
+      "technical_depth": 41.0
+     },
+     "steered_coord": [
+      43.8112,
+      57.9126
+     ],
+     "output": "Consistent Hashing is an approach that provides a robust and theoretically sound solution for the problem of managing and maintaining the integrity of distributed systems, particularly in the context of data management and distributed computing environments. This method is particularly relevant within the framework of distributed systems, including but not limited to the design and implementation of various aspects of a distributed computing environment, such as the introduction of new nodes into a system, the analysis of the theoretical underpinnings of the proposed topic, and the elucidation of the principles and methodologies associated with the subject matter.\n\n### Introduction to Consistent Hashing\n\nIn the context of distributed systems, the concept of \"consistency\" is paramount, especially when it comes to the rigorous examination of the theoretical foundations and the subsequent",
+     "metrics": {
+      "inference_ms": 10631,
+      "tokens_generated": 150
+     }
+    }
+   ]
   }
  ]
 }

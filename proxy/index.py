@@ -1,7 +1,12 @@
 """AWS Lambda Function URL proxy: CORS, validation, per-IP hourly rate limit, RunPod relay.
 
-CORS is handled here, so do NOT also enable CORS on the Function URL config
-(AWS would then emit duplicate Access-Control-* headers).
+CORS is handled here, so the Function URL is deployed with `cors: false`
+(otherwise AWS would emit duplicate Access-Control-* headers).
+
+Secrets (RUNPOD_API_KEY, RUNPOD_ENDPOINT_ID, IP_HASH_SALT) are read once per
+container from SSM Parameter Store under SSM_PREFIX. They are plain `String`
+parameters: no SecureString, no KMS. Without SSM_PREFIX (local tests) they fall
+back to environment variables.
 """
 from __future__ import annotations
 
@@ -18,18 +23,35 @@ import urllib.request
 import boto3
 from botocore.exceptions import ClientError
 
-RUNPOD_API_KEY = os.environ.get("RUNPOD_API_KEY", "")
-RUNPOD_ENDPOINT_ID = os.environ.get("RUNPOD_ENDPOINT_ID", "")
+SECRET_NAMES = ("RUNPOD_API_KEY", "RUNPOD_ENDPOINT_ID", "IP_HASH_SALT")
+SSM_PREFIX = os.environ.get("SSM_PREFIX", "")
 RATE_LIMIT_TABLE = os.environ.get("RATE_LIMIT_TABLE", "LatentFaderRateLimits")
 MAX_REQUESTS_PER_HOUR = int(os.environ.get("MAX_REQUESTS_PER_HOUR", "15"))
 ALLOWED_ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()}
-IP_HASH_SALT = os.environ.get("IP_HASH_SALT", "")
 SLIDER_LIMIT = float(os.environ.get("SLIDER_LIMIT", "60"))
 RUNPOD_TIMEOUT_S = float(os.environ.get("RUNPOD_TIMEOUT_S", "90"))
 MAX_PROMPT_CHARS = 500
 WINDOW_S = 3600
 
 _table = None
+_secrets: dict[str, str] | None = None
+
+
+def secrets() -> dict[str, str]:
+    global _secrets
+    if _secrets is None:
+        vals = {n: os.environ.get(n, "") for n in SECRET_NAMES}
+        if SSM_PREFIX:
+            r = boto3.client("ssm").get_parameters(Names=[SSM_PREFIX + n for n in SECRET_NAMES])
+            if r.get("InvalidParameters"):
+                raise RuntimeError(f"missing SSM parameters: {r['InvalidParameters']}")
+            for p in r["Parameters"]:
+                vals[p["Name"][len(SSM_PREFIX):]] = p["Value"]
+        missing = [n for n, v in vals.items() if not v]
+        if missing:
+            raise RuntimeError(f"secrets not configured: {missing}")
+        _secrets = vals
+    return _secrets
 
 
 def table():
@@ -91,7 +113,7 @@ def check_rate_limit(ip: str) -> int | None:
     now = int(time.time())
     bucket = now // WINDOW_S
     reset_at = (bucket + 1) * WINDOW_S
-    ip_hash = hashlib.sha256(f"{IP_HASH_SALT}:{ip}".encode()).hexdigest()
+    ip_hash = hashlib.sha256(f"{secrets()['IP_HASH_SALT']}:{ip}".encode()).hexdigest()
     try:
         table().update_item(
             Key={"ip_hash": f"{ip_hash}#{bucket}"},
@@ -108,10 +130,11 @@ def check_rate_limit(ip: str) -> int | None:
 
 # ---- RunPod relay -----------------------------------------------------------
 def call_runpod(payload: dict) -> tuple[int, dict]:
+    sec = secrets()
     req = urllib.request.Request(
-        f"https://api.runpod.ai/v2/{RUNPOD_ENDPOINT_ID}/runsync",
+        f"https://api.runpod.ai/v2/{sec['RUNPOD_ENDPOINT_ID']}/runsync",
         data=json.dumps({"input": payload}).encode(),
-        headers={"Authorization": f"Bearer {RUNPOD_API_KEY}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {sec['RUNPOD_API_KEY']}", "Content-Type": "application/json"},
         method="POST",
     )
     try:
@@ -159,6 +182,12 @@ def handler(event, _context):
     payload, err = validate(raw)
     if err:
         return respond(400, {"error": err}, origin)
+
+    try:
+        secrets()
+    except Exception as e:  # noqa: BLE001 - surface misconfiguration as a clean 500
+        print(f"config error: {e}")
+        return respond(500, {"error": "server misconfigured"}, origin)
 
     retry = check_rate_limit(http.get("sourceIp", "unknown"))
     if retry is not None:

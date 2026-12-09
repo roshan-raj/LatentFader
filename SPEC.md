@@ -214,6 +214,15 @@ See `.env.example`.
 
 ---
 
+## 7a. Decisions that supersede the original spec
+
+* **Hosting:** frontend is served from an S3 static-website bucket behind Cloudflare (no CloudFront).
+* **IaC:** all AWS resources are defined with SST in `sst.config.ts` (replaces the SAM template).
+* **Secrets:** SSM Parameter Store `String` parameters under `/latentfader/<stage>/` (no KMS / SecureString).
+* **Model facts:** Qwen2.5-3B-Instruct has 36 decoder layers (not 28); candidate range is therefore 14–24.
+* **Slider range:** data-driven. Extraction picked l* = 24 with mean residual norm 78.7, so
+  `alpha_max = 51.2` (not ±18). The proxy clamp (`SLIDER_LIMIT`) is derived from `pca_map.json` at deploy.
+
 ## 8. Phased Implementation & Verification Checklist
 
 ### Phase 1: Local ML Pipeline (`ml/`)

@@ -1,0 +1,12 @@
+# uv workspace root. SST packages the Lambda from the `proxy` member.
+# (The ML pipeline uses its own venv in ml/.venv; see ml/requirements.txt.)
+[project]
+name = "latentfader"
+version = "0.1.0"
+requires-python = "==3.12.*"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["proxy"]

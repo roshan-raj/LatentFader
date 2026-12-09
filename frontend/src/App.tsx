@@ -3,34 +3,36 @@ import MixingConsole from "./components/MixingConsole";
 import OutputCompare from "./components/OutputCompare";
 import VectorMap from "./components/VectorMap";
 import { resolvePresets } from "./presets";
-import { ApiError, LIVE_ENABLED, generateLive, loadDemoData, loadPcaMap } from "./services/api";
+import { ApiError, generateLive, loadDemoData, loadPcaMap, loadRuntimeConfig } from "./services/api";
 import type { DemoData, GenerateResponse, Mode, PcaMap, Sliders, Vec2 } from "./types/steering";
 import { equation, sliderDistance, zeroSliders } from "./utils/pcaMath";
 
 export default function App() {
   const [pcaMap, setPcaMap] = useState<PcaMap | null>(null);
   const [demo, setDemo] = useState<DemoData | null>(null);
+  const [liveEnabled, setLiveEnabled] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([loadPcaMap(), loadDemoData()])
-      .then(([p, d]) => {
+    Promise.all([loadPcaMap(), loadDemoData(), loadRuntimeConfig()])
+      .then(([p, d, cfg]) => {
         setPcaMap(p);
         setDemo(d);
+        setLiveEnabled(cfg.liveEnabled);
       })
       .catch((e) => setLoadError(String(e.message ?? e)));
   }, []);
 
   if (loadError) return <Shell><p className="text-red-300">Could not load model data: {loadError}</p></Shell>;
   if (!pcaMap || !demo) return <Shell><p className="text-muted">Loading activation map…</p></Shell>;
-  return <Studio pcaMap={pcaMap} demo={demo} />;
+  return <Studio pcaMap={pcaMap} demo={demo} liveEnabled={liveEnabled} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto max-w-7xl px-5 py-10">{children}</main>;
 }
 
-function Studio({ pcaMap, demo }: { pcaMap: PcaMap; demo: DemoData }) {
+function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData; liveEnabled: boolean }) {
   const concepts = pcaMap.concepts;
   const presets = useMemo(() => resolvePresets(concepts), [concepts]);
   const [mode, setMode] = useState<Mode>("static");
@@ -90,7 +92,7 @@ function Studio({ pcaMap, demo }: { pcaMap: PcaMap; demo: DemoData }) {
       equation: equation(sliders),
       note: nearest.exact
         ? `Precomputed: ${nearest.preset.name}`
-        : `Showing nearest precomputed preset (${nearest.preset.name}). The map previews your exact mix${LIVE_ENABLED ? "; switch to Live to generate it" : ""}.`,
+        : `Showing nearest precomputed preset (${nearest.preset.name}). The map previews your exact mix${liveEnabled ? "; switch to Live to generate it" : ""}.`,
     };
   } else {
     const fresh = liveResult && liveResult.sliders && sliderDistance(liveResult.sliders, sliders, concepts) < 1e-6;
@@ -129,7 +131,7 @@ function Studio({ pcaMap, demo }: { pcaMap: PcaMap; demo: DemoData }) {
             activePreset={activePreset}
             mode={mode}
             onMode={setMode}
-            liveEnabled={LIVE_ENABLED}
+            liveEnabled={liveEnabled}
           />
 
           {mode === "static" ? (

@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 os.environ.update(ALLOWED_ORIGINS="http://localhost:5173", MAX_REQUESTS_PER_HOUR="2",
-                  RUNPOD_ENDPOINT_ID="ep", RUNPOD_API_KEY="rp_secret", AWS_DEFAULT_REGION="us-east-1")
+                  RUNPOD_ENDPOINT_ID="ep", RUNPOD_API_KEY="rp_secret", IP_HASH_SALT="salt", AWS_DEFAULT_REGION="us-east-1")
 import index  # noqa: E402
 from botocore.exceptions import ClientError  # noqa: E402
 
@@ -62,6 +62,19 @@ class ProxyTests(unittest.TestCase):
         self.assertEqual(r["statusCode"], 429)
         self.assertGreater(int(r["headers"]["Retry-After"]), 0)
         self.assertEqual(index.handler(event({"prompt": "hi"}, ip="5.6.7.8"), None)["statusCode"], 200)
+
+    def test_ssm_secrets(self):
+        ssm = mock.MagicMock()
+        ssm.get_parameters.return_value = {"InvalidParameters": [], "Parameters": [
+            {"Name": f"/lf/prod/{n}", "Value": f"v-{n}"} for n in index.SECRET_NAMES]}
+        with mock.patch.object(index, "SSM_PREFIX", "/lf/prod/"), mock.patch.object(index, "_secrets", None), \
+                mock.patch("boto3.client", return_value=ssm):
+            self.assertEqual(index.secrets()["RUNPOD_API_KEY"], "v-RUNPOD_API_KEY")
+            self.assertNotIn("WithDecryption", ssm.get_parameters.call_args.kwargs)
+
+    def test_missing_secrets_is_500(self):
+        with mock.patch.object(index, "_secrets", None), mock.patch.dict(os.environ, {"RUNPOD_API_KEY": ""}):
+            self.assertEqual(index.handler(event({"prompt": "hi"}), None)["statusCode"], 500)
 
     def test_runpod_unwrap(self):
         mock.patch.stopall()
