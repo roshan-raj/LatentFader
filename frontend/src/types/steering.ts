@@ -20,6 +20,10 @@ export interface PcaMap {
   hidden_dim: number;
   num_layers?: number;
   mean_residual_norm?: number;
+  /** Per-layer separation (each concept's Fisher score scaled to its best layer, then averaged). */
+  layer_scores?: Record<string, number>;
+  /** Cosine between each pair of steering directions. */
+  direction_cosines?: Record<string, Record<string, number>>;
   pca: { mean: number[]; components: number[][]; explained_variance_ratio?: number[] };
   concepts: Record<string, ConceptMeta>;
 }
@@ -66,3 +70,11 @@ export interface GenerateResponse {
 }
 
 export type Mode = "static" | "live";
+
+/** The two system prompts and the question behind map dot i of a concept. */
+export interface ContrastPair {
+  q: string;
+  pos: string;
+  neg: string;
+}
+export type ContrastPrompts = Record<string, ContrastPair[]>;

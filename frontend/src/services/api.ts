@@ -1,4 +1,4 @@
-import type { DemoData, GenerateRequest, GenerateResponse, PcaMap } from "../types/steering";
+import type { ContrastPrompts, DemoData, GenerateRequest, GenerateResponse, PcaMap } from "../types/steering";
 
 const base = import.meta.env.BASE_URL;
 
@@ -38,6 +38,7 @@ async function getJson<T>(path: string): Promise<T> {
 
 export const loadPcaMap = () => getJson<PcaMap>("data/pca_map.json");
 export const loadDemoData = () => getJson<DemoData>("data/demo_data.json");
+export const loadContrastPrompts = () => getJson<ContrastPrompts>("data/contrast_prompts.json");
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public retryAfter?: number) {

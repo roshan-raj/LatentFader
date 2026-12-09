@@ -11,6 +11,7 @@ interface Props {
   onFocus: (c: string) => void;
   presets: { name: string; tick: string; sliders: Sliders }[];
   activePreset: string | null;
+  inspect: boolean;
 }
 
 export default function MixingConsole(p: Props) {
@@ -94,6 +95,8 @@ export default function MixingConsole(p: Props) {
         </button>
       </div>
 
+      {p.inspect && <UnderTheHood pcaMap={p.pcaMap} focus={p.focus} />}
+
       <p className="text-[13px] leading-relaxed text-dim text-pretty">
         <span className="font-medium text-body">Where the {shortName(p.focus, fm)} direction comes from:</span> we asked the
         model {pairs} questions twice, once told to “{contrast.pos}”, once to “{contrast.neg}”. The direction is the
@@ -102,6 +105,75 @@ export default function MixingConsole(p: Props) {
     </section>
   );
 }
+
+/**
+ * Engineer's view for the desk: how cleanly each direction was found, and how much the three overlap.
+ * Every number here is read from pca_map.json; nothing is estimated in the browser.
+ */
+function UnderTheHood({ pcaMap, focus }: { pcaMap: PcaMap; focus: string }) {
+  const concepts = pcaMap.concepts;
+  const ids = Object.keys(concepts);
+  const scores = ids.map((c) => concepts[c].fisher_score ?? 0);
+  const top = Math.max(...scores) || 1;
+  const cos = pcaMap.direction_cosines?.[focus];
+  const fm = concepts[focus];
+
+  return (
+    <section aria-label="The numbers behind the faders" className="rounded-lg border border-rule bg-well/60 px-4 py-3.5">
+      <h3 className="text-[13px] font-semibold text-ink">Split score at layer {pcaMap.target_layer}</h3>
+      <ul className="mt-2.5 space-y-1.5">
+        {ids.map((c, i) => {
+          const s = concepts[c].fisher_score;
+          return (
+            <li key={c} className="grid grid-cols-[52px_minmax(0,1fr)_44px] items-center gap-2.5 text-[12px]">
+              <span className={c === focus ? "text-ink" : "text-dim"}>{shortName(c, concepts[c])}</span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-rule">
+                <span
+                  className="block h-full rounded-full transition-[width] duration-300"
+                  style={{ width: `${((s ?? 0) / top) * 100}%`, background: conceptColor(c, i) }}
+                />
+              </span>
+              <span className="text-right font-medium text-body">{s != null ? Math.round(s) : "—"}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2.5 text-[12px] leading-relaxed text-dim text-pretty">
+        Fisher ratio: the gap between the two prompt groups along the direction, squared, over how spread out each group
+        is. Higher means the model keeps the two styles further apart.
+      </p>
+
+      {cos && (
+        <>
+          <h3 className="mt-4 text-[13px] font-semibold text-ink">Overlap with the other faders</h3>
+          <ul className="mt-2 space-y-1 text-[12px]">
+            {ids
+              .filter((c) => c !== focus && cos[c] != null)
+              .map((c) => (
+                <li key={c} className="flex items-baseline justify-between gap-3">
+                  <span className="text-dim">
+                    cos({shortName(focus, fm)}, <span style={{ color: conceptColor(c, ids.indexOf(c)) }}>{shortName(c, concepts[c])}</span>)
+                  </span>
+                  <span className="font-medium text-body">{fmt2(cos[c])}</span>
+                </li>
+              ))}
+          </ul>
+          <p className="mt-2 text-[12px] leading-relaxed text-dim text-pretty">
+            Each unit of {shortName(focus, fm)} you add also moves the state{" "}
+            {ids
+              .filter((c) => c !== focus && cos[c] != null)
+              .map((c) => `${fmt2(cos[c])} units along ${shortName(c, concepts[c])}`)
+              .join(" and ")}
+            . The faders aren't fully independent.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Two decimals with a real minus sign. */
+const fmt2 = (v: number) => (v < 0 ? `−${Math.abs(v).toFixed(2)}` : `+${v.toFixed(2)}`);
 
 interface ChannelProps {
   id: string;

@@ -144,11 +144,26 @@ def main():
             "negative_points": proj(acts[c][1][best]),
         }
 
+    # Cosine between the saved (fp16, unit-length) directions: how much turning one fader also turns another.
+    direction_cosines: dict[str, dict[str, float]] = {c: {} for c in CONCEPTS}
     for i, c in enumerate(CONCEPTS):
         for c2 in CONCEPTS[i + 1:]:
             v1 = torch.load(OUT_DIRS[0] / f"{c}.pt").float()
             v2 = torch.load(OUT_DIRS[0] / f"{c2}.pt").float()
-            print(f"cos({c}, {c2}) = {float(v1 @ v2):+.3f}")
+            cos = round(float(v1 @ v2 / (v1.norm() * v2.norm())), 4)
+            direction_cosines[c][c2] = direction_cosines[c2][c] = cos
+            print(f"cos({c}, {c2}) = {cos:+.3f}")
+
+    # The prompts behind each map dot, in point order (positive_points[i] came from line i of the dataset).
+    contrast_prompts = {}
+    for c in CONCEPTS:
+        pairs = load_pairs(c)
+        n = len(concepts_out[c]["positive_points"])
+        if not (len(pairs) == n == len(concepts_out[c]["negative_points"])):
+            raise RuntimeError(f"{c}: {len(pairs)} pairs but {n} points")
+        contrast_prompts[c] = [{"q": p["question"], "pos": p["pos_system"], "neg": p["neg_system"]} for p in pairs]
+    (OUT_DIRS[1] / "contrast_prompts.json").write_text(json.dumps(contrast_prompts, separators=(",", ":"), ensure_ascii=False))
+    print(f"wrote {OUT_DIRS[1] / 'contrast_prompts.json'}")
 
     pca_map = {
         "model_id": args.model,
@@ -157,6 +172,7 @@ def main():
         "num_layers": n_layers,
         "mean_residual_norm": round(mean_norm, 3),
         "layer_scores": {str(l): round(combined[l], 4) for l in layers},
+        "direction_cosines": direction_cosines,
         "pca": {
             "mean": [round(float(x), 6) for x in pca.mean_],
             "components": [[round(float(x), 6) for x in row] for row in pca.components_],

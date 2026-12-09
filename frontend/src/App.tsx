@@ -5,8 +5,8 @@ import OutputCompare from "./components/OutputCompare";
 import VectorMap from "./components/VectorMap";
 import { mixSummary } from "./explain";
 import { resolvePresets } from "./presets";
-import { ApiError, generateLive, loadDemoData, loadPcaMap, loadRuntimeConfig } from "./services/api";
-import type { DemoData, GenerateResponse, Mode, PcaMap, Sliders, Vec2 } from "./types/steering";
+import { ApiError, generateLive, loadContrastPrompts, loadDemoData, loadPcaMap, loadRuntimeConfig } from "./services/api";
+import type { ContrastPrompts, DemoData, GenerateResponse, Mode, PcaMap, Sliders, Vec2 } from "./types/steering";
 import { sliderDistance, zeroSliders } from "./utils/pcaMath";
 
 /** The mix a first visit opens on, so the difference is visible before anything is touched. */
@@ -58,6 +58,30 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
     ids.reduce((best, c) => (Math.abs(opening[c] ?? 0) > Math.abs(opening[best] ?? 0) ? c : best), ids[0]),
   );
   const [promptId, setPromptId] = useState(demo.prompts[0]?.id);
+
+  // The text behind each map dot: not needed for first paint, so it loads alongside. On failure the cards say so.
+  const [contrastPrompts, setContrastPrompts] = useState<ContrastPrompts | null>(null);
+  useEffect(() => {
+    loadContrastPrompts()
+      .then(setContrastPrompts)
+      .catch(() => setContrastPrompts({}));
+  }, []);
+
+  // "Show the math": numbers and annotations layered over the desk. Remembered between visits.
+  const [inspect, setInspect] = useState(() => {
+    try {
+      return localStorage.getItem("lf:inspect") === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("lf:inspect", inspect ? "1" : "0");
+    } catch {
+      /* private mode: just don't remember */
+    }
+  }, [inspect]);
   const demoPrompt = demo.prompts.find((p) => p.id === promptId) ?? demo.prompts[0];
 
   // live mode state
@@ -173,6 +197,21 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
             })}
           </div>
 
+          <button
+            role="switch"
+            aria-checked={inspect}
+            onClick={() => setInspect((v) => !v)}
+            className="group flex items-center gap-2 rounded-md px-1 py-1.5 text-[13px] font-medium text-dim transition-colors duration-150 hover:text-ink aria-checked:text-ink"
+          >
+            <span
+              aria-hidden
+              className="relative h-[18px] w-8 rounded-full bg-desk shadow-[inset_0_1px_2px_rgb(0_0_0/0.6)] transition-colors duration-200 group-aria-checked:bg-rule-strong"
+            >
+              <span className="absolute top-[3px] left-[3px] size-3 rounded-full bg-dim transition-[translate,background-color] duration-200 ease-out-expo group-aria-checked:translate-x-[14px] group-aria-checked:bg-tape" />
+            </span>
+            Show the math
+          </button>
+
           {mode === "static" ? (
             <label className="flex min-w-0 basis-full items-center gap-2.5 text-[13px] text-dim sm:basis-auto lg:ml-auto">
               Prompt
@@ -231,6 +270,7 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
               onFocus={setFocus}
               presets={presets}
               activePreset={activePreset}
+              inspect={inspect}
             />
           </div>
         </aside>
@@ -240,10 +280,18 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
             <h2 id="map-h" className="text-[15px] font-semibold text-ink">
               Where your prompt sits inside the model
             </h2>
-            <VectorMap pcaMap={pcaMap} focus={focus} baseline={baselineCoord} sliders={sliders} reported={reported} />
+            <VectorMap
+              pcaMap={pcaMap}
+              focus={focus}
+              baseline={baselineCoord}
+              sliders={sliders}
+              reported={reported}
+              prompts={contrastPrompts}
+              inspect={inspect}
+            />
           </section>
           <div className="order-3 lg:order-none">
-            <Equation pcaMap={pcaMap} sliders={sliders} />
+            <Equation pcaMap={pcaMap} sliders={sliders} inspect={inspect} />
           </div>
           <div className="order-1 lg:order-none">
             <OutputCompare {...compare} />
