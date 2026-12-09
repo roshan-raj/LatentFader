@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import SignalPath from "./components/SignalPath";
 import Equation from "./components/Equation";
 import MixingConsole from "./components/MixingConsole";
 import OutputCompare from "./components/OutputCompare";
@@ -276,7 +277,10 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
         </aside>
 
         <div className="flex min-w-0 flex-col gap-8 px-5 py-6 lg:px-8">
-          <section aria-labelledby="map-h" className="order-2 space-y-3 lg:order-none">
+          <div className="order-2 lg:order-none">
+            <SignalPath pcaMap={pcaMap} sliders={sliders} />
+          </div>
+          <section aria-labelledby="map-h" className="order-3 space-y-3 lg:order-none">
             <h2 id="map-h" className="text-[15px] font-semibold text-ink">
               Where your prompt sits inside the model
             </h2>
@@ -290,13 +294,13 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
               inspect={inspect}
             />
           </section>
-          <div className="order-3 lg:order-none">
+          <div className="order-4 lg:order-none">
             <Equation pcaMap={pcaMap} sliders={sliders} inspect={inspect} />
           </div>
           <div className="order-1 lg:order-none">
             <OutputCompare {...compare} />
           </div>
-          <footer className="order-4 border-t border-rule pt-5 pb-2 text-[13px] text-dim lg:order-none">
+          <footer className="order-5 border-t border-rule pt-5 pb-2 text-[13px] text-dim lg:order-none">
             Every answer here is a real {pcaMap.model_id.split("/")[1]} generation. Showcase answers were generated ahead of time
             for {demo.prompts.length} prompts.
           </footer>

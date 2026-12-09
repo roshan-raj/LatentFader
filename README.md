@@ -92,7 +92,21 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-This runs in showcase mode with no backend needed. To try live mode locally (once the worker is deployed), create `frontend/.env`:
+This runs in showcase mode with no backend needed.
+
+**Live mode against the model on your own machine** (no RunPod, no AWS). This needs the `ml/.venv` from the ML pipeline section below:
+
+```bash
+cd worker && ../ml/.venv/bin/python local_server.py   # loads Qwen (~30s), serves http://localhost:8000/generate
+```
+
+```bash
+# frontend/.env
+VITE_API_URL=http://localhost:8000
+VITE_ENABLE_LIVE_MODE=true
+```
+
+Each request takes about 30s on an M4, because it generates both the baseline and the steered output. To use live mode against the deployed worker instead, create `frontend/.env`:
 
 ```bash
 VITE_API_URL=https://<lambda-url>.lambda-url.ap-south-1.on.aws
