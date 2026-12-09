@@ -14,7 +14,7 @@ export default function Equation({ pcaMap, sliders }: { pcaMap: PcaMap; sliders:
         The whole trick is one addition
       </h2>
       <div>
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-4 text-[22px] font-medium tracking-[-0.01em] text-ink">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-3 text-[20px] font-medium tracking-[-0.01em] text-ink">
           <Term sym="h′" gloss="what the model continues with" />
           <Op>=</Op>
           <Term sym="h" gloss={`its state for your prompt (${pcaMap.hidden_dim.toLocaleString()} numbers)`} />
@@ -24,11 +24,11 @@ export default function Equation({ pcaMap, sliders }: { pcaMap: PcaMap; sliders:
             const color = conceptColor(c, i);
             const off = a === 0;
             return (
-              <div key={c} className={`flex items-start gap-x-3 transition-opacity duration-200 ${off ? "opacity-45" : ""}`}>
+              <div key={c} className="flex items-start gap-x-3">
                 <Op>{a < 0 ? "−" : "+"}</Op>
                 <Term
                   sym={
-                    <span className="inline-flex items-baseline gap-1">
+                    <span className={`inline-flex items-baseline gap-1 transition-opacity duration-200 ${off ? "opacity-45" : ""}`}>
                       <span className="inline-block min-w-[2.2ch] text-right" style={{ color }}>
                         {fmt(Math.abs(a), false)}
                       </span>
@@ -44,9 +44,8 @@ export default function Equation({ pcaMap, sliders }: { pcaMap: PcaMap; sliders:
           })}
         </div>
       </div>
-      <p className="max-w-[72ch] text-[13px] leading-relaxed text-dim text-pretty">
-        This runs at layer {pcaMap.target_layer} of {pcaMap.num_layers ?? 36}, on every token the model writes. Layer{" "}
-        {pcaMap.target_layer} was picked because it separates each pair of prompt sets most cleanly.
+      <p className="max-w-[80ch] text-[13px] leading-relaxed text-dim text-pretty">
+        Applied at layer {pcaMap.target_layer} of {pcaMap.num_layers ?? 36} on every token written; that layer separates the prompt sets most cleanly.
       </p>
     </section>
   );

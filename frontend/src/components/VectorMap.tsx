@@ -130,22 +130,8 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
     for (const p of fm.positive_points) dot(p, fColor, 3);
     ctx.globalAlpha = 1;
 
-    // cloud labels at their centroids
-    ctx.font = "500 12px Archivo, ui-sans-serif, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = C.well;
-    const label = (t: string, p: Vec2, color: string) => {
-      const x = X(p[0]);
-      const y = Y(p[1]) - 14;
-      ctx.strokeText(t, x, y);
-      ctx.fillStyle = color;
-      ctx.fillText(t, x, y);
-    };
-    label(`${fm.max_label} answers`, centroids[focus].pos, fColor);
-    label(`${fm.min_label} answers`, centroids[focus].neg, C.neg);
-
     // each fader's rail through the unsteered point
+    const railEnds: { c: string; i: number; x: number; y: number; sgn: number }[] = [];
     ctx.setLineDash([2, 5]);
     ctx.lineWidth = 1;
     ids.forEach((c, i) => {
@@ -157,6 +143,11 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
       ctx.moveTo(Xr(origin[0] + m.alpha_min * ux), Yr(origin[1] + m.alpha_min * uy));
       ctx.lineTo(Xr(origin[0] + m.alpha_max * ux), Yr(origin[1] + m.alpha_max * uy));
       ctx.stroke();
+      const ends = [1, -1].map((sgn) => ({ sgn, x: X(origin[0] + sgn * m.alpha_max * ux), y: Y(origin[1] + sgn * m.alpha_max * uy) }));
+      const far = ends.reduce((a, b) =>
+        Math.hypot(b.x - X(live[0]), b.y - Y(live[1])) > Math.hypot(a.x - X(live[0]), a.y - Y(live[1])) ? b : a,
+      );
+      railEnds.push({ c, i, x: far.x, y: far.y, sgn: far.sgn });
     });
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
@@ -211,6 +202,36 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
       ctx.lineTo(active.length ? lx : bx, active.length ? ly : by);
       ctx.stroke();
     }
+
+    // cloud labels at their centroids
+    ctx.font = "500 12px Archivo, ui-sans-serif, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = C.well;
+    const label = (t: string, p: Vec2, color: string) => {
+      const x = X(p[0]);
+      const y = Y(p[1]) - 14;
+      ctx.strokeText(t, x, y);
+      ctx.fillStyle = color;
+      ctx.fillText(t, x, y);
+    };
+    label(`${fm.max_label} answers`, centroids[focus].pos, fColor);
+    label(`${fm.min_label} answers`, centroids[focus].neg, C.neg);
+
+    // name each rail at its + end so the dotted lines aren't mystery marks
+    ctx.font = "500 11px Archivo, ui-sans-serif, system-ui, sans-serif";
+    for (const r of railEnds) {
+      const m = pcaMap.concepts[r.c];
+      ctx.globalAlpha = r.c === focus ? 1 : 0.7;
+      ctx.textAlign = r.x > w / 2 ? "right" : "left";
+      const tx = Math.min(w - 8, Math.max(8, r.x));
+      const ty = Math.min(h - 8, Math.max(16, r.y));
+      ctx.strokeText(`${shortName(r.c, m)} ${r.sgn > 0 ? "+" : "−"}`, tx, ty);
+      ctx.fillStyle = conceptColor(r.c, r.i);
+      ctx.fillText(`${shortName(r.c, m)} ${r.sgn > 0 ? "+" : "−"}`, tx, ty);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "center";
 
     // unsteered: hollow square
     ctx.strokeStyle = C.tape;
@@ -274,8 +295,8 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
   }
 
   return (
-    <figure className="flex flex-col gap-3">
-      <div ref={wrapRef} className="relative h-[300px] overflow-hidden rounded-lg border border-rule bg-well lg:h-[340px]">
+    <figure className="flex flex-col gap-2.5">
+      <div ref={wrapRef} className="relative h-[280px] overflow-hidden rounded-lg border border-rule bg-well lg:h-[270px]">
         <canvas
           ref={canvasRef}
           className="absolute inset-0 h-full w-full"
@@ -290,26 +311,34 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
           className="tape note-swap absolute top-3 right-3 hidden w-[230px] px-3 pt-2 pb-1.5 sm:block"
         >
           <p className="text-[19px] leading-none">{noteHead}</p>
-          <p className="mt-1 text-[15px] leading-snug">{noteBody}</p>
+          <p className="mt-1 font-hand text-[17px] leading-snug">{noteBody}</p>
         </div>
       </div>
       <div className="tape px-3 pt-2 pb-1.5 sm:hidden">
         <p className="text-[19px] leading-none">{noteHead}</p>
-        <p className="mt-1 text-[15px] leading-snug">{noteBody}</p>
+        <p className="mt-1 font-hand text-[17px] leading-snug">{noteBody}</p>
       </div>
       <figcaption className="space-y-2">
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-dim">
+        <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-dim">
           <li className="flex items-center gap-1.5">
             <i className="size-2 rounded-full" style={{ background: fColor }} />
-            {fm.positive_points.length} prompts told “{fm.max_label.toLowerCase()}”
+            {fm.positive_points.length} told “{fm.max_label.toLowerCase()}”
           </li>
           <li className="flex items-center gap-1.5">
             <i className="size-2 rounded-full bg-dim" />
             {fm.negative_points.length} told “{fm.min_label.toLowerCase()}”
           </li>
           <li className="flex items-center gap-1.5">
+            <i className="size-1.5 rounded-full bg-[#5a5852]" />
+            other faders
+          </li>
+          <li className="flex items-center gap-1.5">
+            <i className="w-3 border-t border-dotted border-dim" />
+            fader paths
+          </li>
+          <li className="flex items-center gap-1.5">
             <i className="size-2.5 border-2 border-tape" />
-            your prompt, unsteered
+            unsteered
           </li>
           <li className="flex items-center gap-1.5">
             <i className="size-2.5 rounded-full bg-tape" />
@@ -318,14 +347,13 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
           {reported && (
             <li className="flex items-center gap-1.5">
               <i className="size-2.5 rounded-full border border-tape" />
-              where the model actually landed
+              measured landing
             </li>
           )}
         </ul>
-        <p className="max-w-[72ch] text-[13px] leading-relaxed text-dim text-pretty">
-          Each dot is one prompt's internal state: {pcaMap.hidden_dim.toLocaleString()} numbers, flattened to 2 with PCA.
-          {kept != null && ` This flat view keeps about ${kept}% of the spread, so treat distances as rough.`} The flattening is
-          a fixed linear map, so your browser moves the point exactly, without running the model.
+        <p className="text-[13px] leading-relaxed text-dim text-pretty">
+          Each dot is a prompt's {pcaMap.hidden_dim.toLocaleString()}-number state, flattened to 2D with PCA
+          {kept != null && ` (keeps ~${kept}% of the spread)`}. The flattening is linear, so the point moves without running the model.
         </p>
       </figcaption>
     </figure>

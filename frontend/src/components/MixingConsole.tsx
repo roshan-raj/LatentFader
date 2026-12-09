@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { conceptColor, contrastOf, faderNote, fmt, shortName, STABLE_FRACTION } from "../explain";
 import type { ConceptMeta, PcaMap, Sliders } from "../types/steering";
 import { clampSlider } from "../utils/pcaMath";
@@ -45,6 +46,7 @@ export default function MixingConsole(p: Props) {
             color={conceptColor(c, i)}
             value={p.sliders[c] ?? 0}
             focused={p.focus === c}
+            index={i}
             ticks={p.presets
               .map((pr) => ({ name: pr.tick, v: pr.sliders[c] ?? 0 }))
               .filter((t) => t.v !== 0)}
@@ -63,8 +65,7 @@ export default function MixingConsole(p: Props) {
         />
         <div key={`${p.focus}:${note.head}`} className="tape note-swap px-4 pt-2.5 pb-2">
           <p className="text-[21px] leading-none">{note.head}</p>
-          <p className="mt-1.5 text-[17px] leading-snug">{note.body}</p>
-          {note.warn && <p className="mt-1 text-[17px] leading-snug text-[#a3261a]">{note.warn}</p>}
+          <p className="mt-1.5 font-hand text-[18px] leading-snug">{note.body}</p>
         </div>
       </div>
 
@@ -108,12 +109,20 @@ interface ChannelProps {
   color: string;
   value: number;
   focused: boolean;
+  index: number;
   ticks: { name: string; v: number }[];
   onFocus: () => void;
   onSet: (v: number) => void;
 }
 
-function Channel({ id, meta, color, value, focused, ticks, onFocus, onSet }: ChannelProps) {
+function Channel({ id, meta, color, value, focused, index, ticks, onFocus, onSet }: ChannelProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft == null) return;
+    const n = Number(draft.replace(/[−–]/g, "-").replace(/^\+/, ""));
+    if (Number.isFinite(n)) onSet(n);
+    setDraft(null);
+  };
   const span = meta.alpha_max - meta.alpha_min;
   const toTop = (v: number) => `${(1 - (v - meta.alpha_min) / span) * 100}%`;
   const zeroTop = toTop(0);
@@ -131,7 +140,11 @@ function Channel({ id, meta, color, value, focused, ticks, onFocus, onSet }: Cha
         focused ? "bg-white/[0.035]" : ""
       }`}
     >
-      <label htmlFor={inputId} className="tape block w-full max-w-[120px] px-2 pt-1.5 pb-1 text-center text-[20px] sm:text-[22px]">
+      <label
+        htmlFor={inputId}
+        className="tape block w-full max-w-[120px] px-2 pt-1.5 pb-1 text-center text-[20px] sm:text-[22px]"
+        style={{ ["--tilt" as string]: `${[-1.2, 0.8, -0.5, 1][index % 4]}deg` }}
+      >
         {shortName(id, meta)}
         <svg aria-hidden viewBox="0 0 100 6" preserveAspectRatio="none" className="mx-auto mt-0.5 block h-1.5 w-3/4">
           <path d="M2 4 C 25 1.5, 55 5.5, 98 2.5" fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" />
@@ -168,19 +181,20 @@ function Channel({ id, meta, color, value, focused, ticks, onFocus, onSet }: Cha
           <span
             key={t.name}
             aria-hidden
-            className="absolute left-[calc(34%+24px)] flex -translate-y-1/2 items-center gap-1 font-marker text-[14px] leading-none whitespace-nowrap"
+            className="absolute left-[calc(34%+22px)] flex -translate-y-1/2 items-center gap-1 font-marker leading-none whitespace-nowrap"
             style={{ top: toTop(t.v), color }}
           >
             <span className="h-[2px] w-2.5 rounded-full" style={{ background: color }} />
-            <span className="hidden opacity-90 sm:inline">{t.name}</span>
+            <span className="text-[11px] opacity-90 sm:text-[14px]">{t.name}</span>
           </span>
         ))}
         <input
           id={inputId}
           className="fader-input"
           type="range"
-          min={meta.alpha_min}
-          max={meta.alpha_max}
+          // ends on whole steps so presets like 41 aren't snapped to 40.8 (min is -51.2)
+          min={Math.ceil(meta.alpha_min / meta.step) * meta.step}
+          max={Math.floor(meta.alpha_max / meta.step) * meta.step}
           step={meta.step}
           value={value}
           aria-valuetext={`${fmt(value)}, ${value > 0 ? meta.max_label : value < 0 ? meta.min_label : "neutral"}`}
@@ -200,14 +214,24 @@ function Channel({ id, meta, color, value, focused, ticks, onFocus, onSet }: Cha
       <span className="text-[11px] font-medium text-dim">{meta.min_label}</span>
 
       <input
-        type="number"
+        type="text"
+        inputMode="decimal"
         aria-label={`${meta.label} value`}
-        value={value}
-        step={meta.step}
-        min={meta.alpha_min}
-        max={meta.alpha_max}
-        onChange={(e) => onSet(Number(e.target.value) || 0)}
-        className="mt-2 w-16 rounded-md border border-rule-strong bg-well py-1 text-center text-[17px] font-medium text-ink outline-none [appearance:textfield] focus:border-tape [&::-webkit-inner-spin-button]:appearance-none"
+        value={draft ?? fmt(value)}
+        onFocus={(e) => {
+          setDraft(fmt(value));
+          e.currentTarget.select();
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            setDraft(null);
+            e.currentTarget.blur();
+          }
+        }}
+        className="mt-2 w-16 rounded-md border border-rule-strong bg-well py-1 text-center text-[17px] font-medium text-ink outline-none focus:border-tape"
       />
     </div>
   );

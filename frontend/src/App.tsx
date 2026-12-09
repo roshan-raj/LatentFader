@@ -222,7 +222,7 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
 
       <main className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] lg:grid-cols-[460px_minmax(0,1fr)]">
         <aside className="border-rule bg-desk lg:border-x">
-          <div className="px-5 py-6 lg:top-0 lg:px-8 lg:[@media(min-height:1000px)]:sticky">
+          <div className="px-5 py-6 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:px-8">
             <MixingConsole
               pcaMap={pcaMap}
               sliders={sliders}
@@ -235,16 +235,20 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-col gap-10 px-5 py-7 lg:px-8">
-          <section aria-labelledby="map-h" className="space-y-3">
+        <div className="flex min-w-0 flex-col gap-8 px-5 py-6 lg:px-8">
+          <section aria-labelledby="map-h" className="order-2 space-y-3 lg:order-none">
             <h2 id="map-h" className="text-[15px] font-semibold text-ink">
               Where your prompt sits inside the model
             </h2>
             <VectorMap pcaMap={pcaMap} focus={focus} baseline={baselineCoord} sliders={sliders} reported={reported} />
           </section>
-          <Equation pcaMap={pcaMap} sliders={sliders} />
-          <OutputCompare {...compare} />
-          <footer className="border-t border-rule pt-5 pb-2 text-[13px] text-dim">
+          <div className="order-3 lg:order-none">
+            <Equation pcaMap={pcaMap} sliders={sliders} />
+          </div>
+          <div className="order-1 lg:order-none">
+            <OutputCompare {...compare} />
+          </div>
+          <footer className="order-4 border-t border-rule pt-5 pb-2 text-[13px] text-dim lg:order-none">
             Every answer here is a real {pcaMap.model_id.split("/")[1]} generation. Showcase answers were generated ahead of time
             for {demo.prompts.length} prompts.
           </footer>

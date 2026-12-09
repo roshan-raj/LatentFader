@@ -16,7 +16,7 @@ Memorable moment: the tape notes rewrite themselves as you drag, and the map dra
 
 THESIS: The explanation is the engineer's markup on the desk: tape labels and grease-pencil notes sitting right where each thing happens, updated live. Refuses the category default of a slider panel plus a separate "How it works" drawer.
 
-OWN-WORLD: Matte charcoal console (#17181a ground, #1e1f22 desk, #2c2d31 rules), off-white console tape (#ebe5d4) with marker lettering (Patrick Hand SC) used only on tape. Three grease-pencil channel colours: concise yellow #f2c230, humor red #e5533d, tech blue #5b9bf0. The resulting route owns tape-white and nothing else does. One UI sans (Geist) with tabular numerals for everything else. Fader caps are light with a channel-coloured grip line; no one-sided bars.
+OWN-WORLD: Matte charcoal console (#17181a ground, #1e1f22 desk, #2c2d31 rules), off-white console tape (#ebe5d4) with marker lettering (Patrick Hand SC) used only on tape. Three grease-pencil channel colours: concise yellow #f2c230, humor red #e5533d, tech blue #5b9bf0. The resulting route owns tape-white and nothing else does. One UI sans (Archivo; Geist was replaced after the detector flagged it as overused) with tabular numerals for everything else; note bodies use Patrick Hand (lowercase) for readability. Fader caps are light with a channel-coloured grip line; no one-sided bars.
 
 STORY: The visitor sees three labelled faders, drags one, and reads a tape note saying in one sentence what was added; the map shows the point moving toward the matching prompt cloud; the equation fills with their numbers, each term explained beneath; the steered card changes beside the unsteered one. They leave knowing a "direction" was found by contrasting prompts and added back.
 

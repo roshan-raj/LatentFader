@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Metrics } from "../types/steering";
 
 interface Side {
@@ -44,6 +45,7 @@ function renderText(text: string) {
 }
 
 function Card({ title, sub, side, loading, stamp }: { title: string; sub: string; side: Side; loading?: boolean; stamp?: string | null }) {
+  const [open, setOpen] = useState(false);
   return (
     <article className="relative flex min-h-56 flex-col rounded-lg border border-rule bg-desk">
       <header className="flex items-baseline justify-between gap-3 border-b border-rule px-5 pt-4 pb-3">
@@ -73,7 +75,22 @@ function Card({ title, sub, side, loading, stamp }: { title: string; sub: string
             ))}
           </div>
         ) : side.text ? (
-          <p className="max-w-[70ch] text-[14.5px] leading-[1.65] whitespace-pre-wrap text-body">{renderText(side.text)}</p>
+          <>
+            <p
+              className={`max-w-[70ch] text-[14.5px] leading-[1.65] whitespace-pre-wrap text-body ${
+                open ? "" : "max-md:line-clamp-[9]"
+              }`}
+            >
+              {renderText(side.text)}
+            </p>
+            <button
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              className="mt-2 text-[13px] text-dim underline decoration-rule-strong underline-offset-4 hover:text-ink md:hidden"
+            >
+              {open ? "Show less" : "Show the whole answer"}
+            </button>
+          </>
         ) : (
           <p className="text-sm text-dim">Nothing generated yet. Pick a mix and press Generate.</p>
         )}

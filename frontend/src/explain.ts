@@ -42,8 +42,8 @@ export function fmt(v: number, signed = true): string {
 /** Fraction of the range past which outputs start to fall apart (README: about 3/4). */
 export const STABLE_FRACTION = 0.75;
 
-/** The live note for the channel the visitor is touching. One sentence, plus an optional warning. */
-export function faderNote(id: string, m: ConceptMeta, v: number, pcaMap: PcaMap): { head: string; body: string; warn?: string } {
+/** The live note for the channel the visitor is touching: one sentence, which mentions the unstable zone when the fader is in it. */
+export function faderNote(id: string, m: ConceptMeta, v: number, pcaMap: PcaMap): { head: string; body: string; unstable?: boolean } {
   const name = shortName(id, m);
   const c = contrastOf(id, m);
   if (v === 0) {
@@ -52,12 +52,13 @@ export function faderNote(id: string, m: ConceptMeta, v: number, pcaMap: PcaMap)
   const norm = pcaMap.mean_residual_norm;
   const share = norm ? Math.round((Math.abs(v) / norm) * 100) : null;
   const toward = v > 0 ? `“${c.pos}”` : `“${c.neg}”`;
+  const unstable = Math.abs(v) > m.alpha_max * STABLE_FRACTION;
   const body =
     `${v > 0 ? "Adding" : "Subtracting"} ${fmt(Math.abs(v), false)} units of the ${name} direction, ` +
     `pushing toward ${toward}` +
-    (share != null ? `: a push ${share}% the size of the model's own state.` : ".");
-  const warn = Math.abs(v) > m.alpha_max * STABLE_FRACTION ? "Past ¾ of the way, answers start to fall apart." : undefined;
-  return { head: `${name} ${fmt(v)}`, body, warn };
+    (share != null ? `: a push ${share}% the size of the model's own state` : "") +
+    (unstable ? ", deep in the hatched zone where answers start to fall apart." : ".");
+  return { head: `${name} ${fmt(v)}`, body, unstable };
 }
 
 /** Plain summary for screen readers, announced once dragging settles. */
