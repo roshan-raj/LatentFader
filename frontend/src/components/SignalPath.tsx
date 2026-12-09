@@ -34,12 +34,13 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
       </h2>
 
       <figure className="space-y-0">
-        <p className="sr-only">
-          Your prompt passes through {layers} layers whose weights stay frozen. At layer {at}, the faders add their directions
-          to the model's working state
-          {live.length ? `: ${live.map((f) => `${f.name} ${fmt(f.v)}`).join(", ")}` : "; all faders are at 0, so nothing is added"}.
+        <figcaption className="sr-only">
+          Your prompt passes through {layers} layers whose weights stay frozen.{" "}
+          {live.length
+            ? `At layer ${at} (counting from 0, the ${ordinal(at + 1)} of ${layers}) the faders add their directions to the model's working state: ${live.map((f) => `${f.name} ${fmt(f.v)}`).join(", ")}.`
+            : `At layer ${at} (counting from 0, the ${ordinal(at + 1)} of ${layers}) the faders would add their directions, but every fader is at 0, so nothing is added.`}{" "}
           The remaining {after} layers turn that state into the answer.
-        </p>
+        </figcaption>
 
         <div aria-hidden className="flex items-stretch gap-3">
           <End label="your prompt" />
@@ -49,7 +50,7 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
             <div className="relative h-6">
               <span className="absolute inset-x-0 bottom-1 h-1.5 border-x border-t border-rule-strong" />
               <span className="absolute left-1/2 top-0 -translate-x-1/2 bg-ground px-2 text-[12px] leading-none whitespace-nowrap text-dim">
-                {layers} layers · ~3 billion weights · <span className="font-medium text-ink">frozen</span>
+                {layers} layers · <span className="font-medium text-ink">weights frozen</span>
               </span>
             </div>
 
@@ -114,29 +115,28 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
           <End label="answer" />
         </div>
 
-        {/* Note ruled up to the insert point, and why it works */}
-        <div className="flex gap-3">
+        {/* Leader from the insert point down to its note */}
+        <div aria-hidden className="flex gap-3">
           <span className="w-[76px] shrink-0 max-sm:w-12" />
-          <div className="relative min-w-0 flex-1">
-            <span aria-hidden className="absolute top-0 h-4 border-l border-tape/60" style={{ left: `${insertX}%` }} />
-            <div className="grid gap-x-8 gap-y-4 pt-4 lg:grid-cols-2">
-              <p className="order-2 max-w-[60ch] self-center text-[13px] leading-relaxed text-dim text-pretty lg:order-1">
-                <span className="text-body">Why this works:</span> models appear to store ideas like “funny” or “brief” as
-                directions in that working state. Add a direction and the model leans that way, with no retraining and no
-                change to what you asked. It's a cousin of abliteration, which finds a direction (usually “refuse”) the same
-                way and then deletes it from the weights for good; here nothing is deleted, and a fader back at 0 undoes it.
-              </p>
-              <div
-                key={live.length ? "on" : "off"}
-                className="tape note-swap order-1 self-start px-4 pt-2 pb-1.5 lg:order-2"
-                style={{ ["--tilt" as string]: "-0.4deg" }}
-              >
-                <p className="text-[18px] leading-none">insert at layer {at}</p>
-                <p className="mt-1 font-hand text-[16px] leading-snug">{noteBody}</p>
-              </div>
-            </div>
+          <div className="relative h-4 min-w-0 flex-1">
+            <span className="absolute top-0 h-4 border-l border-tape/60" style={{ left: `${insertX}%` }} />
           </div>
           <span className="w-[76px] shrink-0 max-sm:w-12" />
+        </div>
+        <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+          <p className="order-2 max-w-[60ch] self-center text-[13px] leading-relaxed text-dim text-pretty lg:order-1">
+            <span className="text-body">Why this works:</span> models seem to store ideas like “funny” as directions in this
+            state, so adding one steers the answer with no retraining, unlike abliteration, which finds a direction (usually
+            “refuse”) the same way and deletes it from the weights for good.
+          </p>
+          <div
+            key={live.length ? "on" : "off"}
+            className="tape note-swap order-1 self-start px-4 pt-2 pb-1.5 lg:order-2"
+            style={{ ["--tilt" as string]: "-0.4deg" }}
+          >
+            <p className="text-[18px] leading-none">insert at layer {at}</p>
+            <p className="mt-1 font-hand text-[16px] leading-snug">{noteBody}</p>
+          </div>
         </div>
       </figure>
     </section>
@@ -150,3 +150,9 @@ function End({ label }: { label: string }) {
     </span>
   );
 }
+
+const ordinal = (n: number) => {
+  const t = n % 100;
+  const suffix = t >= 11 && t <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+};

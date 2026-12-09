@@ -158,7 +158,7 @@ A charcoal console with warm off-white ink, one tape colour and three grease-pen
 - **Grease Red** (humor): the humor channel. Also used for load-error text on the ground.
 - **Grease Blue** (tech): the technical-depth channel.
 
-Each channel colour appears on that channel's tape underline, fader fill, fader cap grip line, grease preset ticks, equation coefficient and tick, map segment, prompt cloud and axis label. Nothing else.
+Each channel colour appears on that channel's tape underline, fader fill, fader cap grip line, grease preset ticks, equation coefficient and tick, map segment, prompt cloud and axis label, and its patch cable and downstream line in the signal-path strip. Nothing else.
 
 ### Neutral
 - **Ground** (ground): page background and the right-hand stage.
