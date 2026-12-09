@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Equation from "./components/Equation";
 import MixingConsole from "./components/MixingConsole";
 import OutputCompare from "./components/OutputCompare";
 import VectorMap from "./components/VectorMap";
+import { mixSummary } from "./explain";
 import { resolvePresets } from "./presets";
 import { ApiError, generateLive, loadDemoData, loadPcaMap, loadRuntimeConfig } from "./services/api";
 import type { DemoData, GenerateResponse, Mode, PcaMap, Sliders, Vec2 } from "./types/steering";
-import { equation, sliderDistance, zeroSliders } from "./utils/pcaMath";
+import { sliderDistance, zeroSliders } from "./utils/pcaMath";
+
+/** The mix a first visit opens on, so the difference is visible before anything is touched. */
+const OPENING_PRESET = "Sarcastic Comedian";
 
 export default function App() {
   const [pcaMap, setPcaMap] = useState<PcaMap | null>(null);
@@ -23,21 +28,35 @@ export default function App() {
       .catch((e) => setLoadError(String(e.message ?? e)));
   }, []);
 
-  if (loadError) return <Shell><p className="text-red-300">Could not load model data: {loadError}</p></Shell>;
-  if (!pcaMap || !demo) return <Shell><p className="text-muted">Loading activation map…</p></Shell>;
+  if (loadError)
+    return (
+      <Shell>
+        <p className="text-humor">Couldn't load the model data ({loadError}). Reload the page to try again.</p>
+      </Shell>
+    );
+  if (!pcaMap || !demo)
+    return (
+      <Shell>
+        <p className="text-dim">Loading the model's map…</p>
+      </Shell>
+    );
   return <Studio pcaMap={pcaMap} demo={demo} liveEnabled={liveEnabled} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto max-w-7xl px-5 py-10">{children}</main>;
+  return <main className="mx-auto max-w-[1440px] px-5 py-10 lg:px-8">{children}</main>;
 }
 
 function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData; liveEnabled: boolean }) {
   const concepts = pcaMap.concepts;
+  const ids = Object.keys(concepts);
   const presets = useMemo(() => resolvePresets(concepts), [concepts]);
+  const opening = presets.find((p) => p.name === OPENING_PRESET)?.sliders ?? zeroSliders(concepts);
   const [mode, setMode] = useState<Mode>("static");
-  const [sliders, setSliders] = useState<Sliders>(() => zeroSliders(concepts));
-  const [focus, setFocus] = useState(Object.keys(concepts)[0]);
+  const [sliders, setSliders] = useState<Sliders>(opening);
+  const [focus, setFocus] = useState(() =>
+    ids.reduce((best, c) => (Math.abs(opening[c] ?? 0) > Math.abs(opening[best] ?? 0) ? c : best), ids[0]),
+  );
   const [promptId, setPromptId] = useState(demo.prompts[0]?.id);
   const demoPrompt = demo.prompts.find((p) => p.id === promptId) ?? demo.prompts[0];
 
@@ -48,7 +67,15 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
   const [loading, setLoading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
+  // Screen readers hear the mix once dragging settles, not on every step.
+  const [announce, setAnnounce] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setAnnounce(mixSummary(sliders, concepts)), 400);
+    return () => clearTimeout(t);
+  }, [sliders, concepts]);
+
   const activePreset = presets.find((p) => sliderDistance(p.sliders, sliders, concepts) < 1e-6)?.name ?? null;
+  const allZero = ids.every((c) => (sliders[c] ?? 0) === 0);
 
   // ---- static mode: show the nearest precomputed preset -------------------
   const nearest = useMemo(() => {
@@ -86,114 +113,147 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
   if (mode === "static" && demoPrompt && nearest) {
     baselineCoord = demoPrompt.baseline_coord;
     if (nearest.exact) reported = nearest.preset.steered_coord;
+    const presetCount = demoPrompt.presets.length;
     compare = {
       baseline: { text: demoPrompt.baseline_output, metrics: demoPrompt.baseline_metrics },
       steered: { text: nearest.preset.output, metrics: nearest.preset.metrics },
-      equation: equation(sliders),
-      note: nearest.exact
-        ? `Precomputed: ${nearest.preset.name}`
-        : `Showing nearest precomputed preset (${nearest.preset.name}). The map previews your exact mix${liveEnabled ? "; switch to Live to generate it" : ""}.`,
+      stamp: nearest.exact ? null : `nearest preset: ${nearest.preset.name}`,
+      note: allZero
+        ? "All faders at 0, so both answers are the same."
+        : nearest.exact
+          ? `A real answer, generated ahead of time for this exact mix.`
+          : `Answers are pre-generated for ${presetCount} mixes. The map shows your exact mix; the text is the closest one${
+              liveEnabled ? ". Switch to Live GPU for the exact mix." : "."
+            }`,
     };
   } else {
-    const fresh = liveResult && liveResult.sliders && sliderDistance(liveResult.sliders, sliders, concepts) < 1e-6;
+    const fresh = liveResult && sliderDistance(liveResult.sliders, sliders, concepts) < 1e-6;
     baselineCoord = liveResult?.coordinates.baseline ?? demo.prompts.find((p) => p.prompt === livePrompt.trim())?.baseline_coord ?? null;
     if (fresh) reported = liveResult!.coordinates.steered;
     compare = {
       baseline: { text: liveResult?.baseline_output ?? null },
       steered: { text: liveResult?.steered_output ?? null, metrics: liveResult?.metrics },
-      equation: equation(sliders),
-      note: liveError ?? (liveResult && !fresh ? "Sliders changed since the last generation." : null),
+      stamp: liveResult && !fresh ? "faders moved since this run" : null,
+      note: liveError ?? (liveResult && !fresh ? "Press Generate to hear the new mix." : null),
+      error: !!liveError,
       loading,
     };
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">LatentFader</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            Steer {pcaMap.model_id.split("/")[1]} by adding concept vectors to its residual stream at layer {pcaMap.target_layer} (contrastive
-            activation addition). No system prompt, no fine-tuning: the map shows where each mix moves the prompt's final-token activation.
-          </p>
-        </div>
-      </header>
+    <div className="min-h-screen bg-ground text-ink">
+      <header className="border-b border-rule">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5 lg:px-8">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="text-[18px] font-semibold tracking-[-0.015em]">LatentFader</h1>
+            <span className="hidden text-[13px] text-dim sm:inline">
+              {pcaMap.model_id.split("/")[1]} · steering at layer {pcaMap.target_layer} of {pcaMap.num_layers ?? 36}
+            </span>
+          </div>
 
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
-        <aside className="space-y-6">
-          <MixingConsole
-            concepts={concepts}
-            sliders={sliders}
-            onChange={setSliders}
-            focus={focus}
-            onFocus={setFocus}
-            presets={presets}
-            activePreset={activePreset}
-            mode={mode}
-            onMode={setMode}
-            liveEnabled={liveEnabled}
-          />
+          <div role="radiogroup" aria-label="Mode" className="flex rounded-lg bg-desk p-[3px]">
+            {(["static", "live"] as Mode[]).map((m) => {
+              const disabled = m === "live" && !liveEnabled;
+              const on = mode === m;
+              return (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={on}
+                  disabled={disabled}
+                  title={disabled ? "The GPU worker isn't switched on yet" : undefined}
+                  onClick={() => setMode(m)}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 disabled:cursor-not-allowed ${
+                    on ? "bg-rule-strong text-ink" : "text-dim hover:text-ink disabled:hover:text-dim"
+                  }`}
+                >
+                  {m === "static" ? "Showcase" : disabled ? "Live GPU (off)" : "Live GPU"}
+                </button>
+              );
+            })}
+          </div>
 
           {mode === "static" ? (
-            <section aria-label="Demo prompt" className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Prompt</h2>
-              <div className="flex flex-wrap gap-2">
+            <label className="flex min-w-0 basis-full items-center gap-2.5 text-[13px] text-dim sm:basis-auto lg:ml-auto">
+              Prompt
+              <select
+                value={demoPrompt?.id}
+                onChange={(e) => setPromptId(e.target.value)}
+                className="w-0 min-w-0 flex-1 rounded-md border border-rule-strong bg-desk py-1.5 pr-8 pl-3 text-[14px] text-ink outline-none focus:border-tape sm:w-72 sm:flex-none"
+              >
                 {demo.prompts.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setPromptId(p.id)}
-                    aria-pressed={p.id === demoPrompt?.id}
-                    className={`rounded-md border px-2.5 py-1.5 text-left text-xs ${
-                      p.id === demoPrompt?.id ? "border-paper text-paper" : "border-line text-muted hover:text-paper"
-                    }`}
-                  >
+                  <option key={p.id} value={p.id}>
                     {p.prompt}
-                  </button>
+                  </option>
                 ))}
-              </div>
-            </section>
+              </select>
+            </label>
           ) : (
-            <section aria-label="Custom prompt" className="space-y-2">
-              <label htmlFor="live-prompt" className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Custom prompt
+            <form
+              className="flex w-full items-center gap-2 lg:ml-auto lg:w-auto"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!loading && livePrompt.trim()) runLive();
+              }}
+            >
+              <label htmlFor="live-prompt" className="sr-only">
+                Your prompt
               </label>
-              <textarea
+              <input
                 id="live-prompt"
                 value={livePrompt}
                 maxLength={500}
-                rows={3}
                 onChange={(e) => setLivePrompt(e.target.value)}
-                className="w-full resize-none rounded-md border border-line bg-panel p-3 text-sm outline-none focus:border-accent"
+                placeholder="Ask anything"
+                className="min-w-0 flex-1 rounded-md border border-rule-strong bg-desk px-3 py-1.5 text-[14px] text-ink outline-none placeholder:text-dim focus:border-tape lg:w-96"
               />
-              <div className="flex items-center justify-between text-xs text-muted">
-                <span className="tabular-nums">{livePrompt.length}/500</span>
-                <button
-                  onClick={runLive}
-                  disabled={loading || !livePrompt.trim()}
-                  className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-ink disabled:opacity-50"
-                >
-                  {loading ? "Generating…" : "Generate"}
-                </button>
-              </div>
-            </section>
+              <span className="hidden text-xs text-dim sm:inline">{livePrompt.length}/500</span>
+              <button
+                type="submit"
+                disabled={loading || !livePrompt.trim()}
+                className="rounded-md bg-tape px-4 py-1.5 text-[14px] font-semibold text-tape-ink transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                {loading ? "Generating…" : "Generate"}
+              </button>
+            </form>
           )}
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] lg:grid-cols-[460px_minmax(0,1fr)]">
+        <aside className="border-rule bg-desk lg:border-x">
+          <div className="px-5 py-6 lg:top-0 lg:px-8 lg:[@media(min-height:1000px)]:sticky">
+            <MixingConsole
+              pcaMap={pcaMap}
+              sliders={sliders}
+              onChange={setSliders}
+              focus={focus}
+              onFocus={setFocus}
+              presets={presets}
+              activePreset={activePreset}
+            />
+          </div>
         </aside>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-label="Activation map" className="rounded-xl border border-line bg-panel p-4">
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Layer {pcaMap.target_layer} residual stream · PCA
-              </h2>
-              <span className="text-xs text-muted">Showing {concepts[focus].label} contrast set</span>
-            </div>
-            <div className="h-[380px]">
-              <VectorMap pcaMap={pcaMap} focus={focus} baseline={baselineCoord} sliders={sliders} reported={reported} />
-            </div>
+        <div className="flex min-w-0 flex-col gap-10 px-5 py-7 lg:px-8">
+          <section aria-labelledby="map-h" className="space-y-3">
+            <h2 id="map-h" className="text-[15px] font-semibold text-ink">
+              Where your prompt sits inside the model
+            </h2>
+            <VectorMap pcaMap={pcaMap} focus={focus} baseline={baselineCoord} sliders={sliders} reported={reported} />
           </section>
+          <Equation pcaMap={pcaMap} sliders={sliders} />
           <OutputCompare {...compare} />
+          <footer className="border-t border-rule pt-5 pb-2 text-[13px] text-dim">
+            Every answer here is a real {pcaMap.model_id.split("/")[1]} generation. Showcase answers were generated ahead of time
+            for {demo.prompts.length} prompts.
+          </footer>
         </div>
-      </div>
-    </main>
+      </main>
+
+      <p aria-live="polite" className="sr-only">
+        {announce}
+      </p>
+    </div>
   );
 }

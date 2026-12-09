@@ -1,113 +1,214 @@
-import type { ConceptMeta, Mode, Sliders } from "../types/steering";
+import { conceptColor, contrastOf, faderNote, fmt, shortName, STABLE_FRACTION } from "../explain";
+import type { ConceptMeta, PcaMap, Sliders } from "../types/steering";
 import { clampSlider } from "../utils/pcaMath";
 
 interface Props {
-  concepts: Record<string, ConceptMeta>;
+  pcaMap: PcaMap;
   sliders: Sliders;
   onChange: (s: Sliders) => void;
   focus: string;
   onFocus: (c: string) => void;
-  presets: { name: string; sliders: Sliders }[];
+  presets: { name: string; tick: string; sliders: Sliders }[];
   activePreset: string | null;
-  mode: Mode;
-  onMode: (m: Mode) => void;
-  liveEnabled: boolean;
 }
 
 export default function MixingConsole(p: Props) {
-  const set = (c: string, v: number) => p.onChange({ ...p.sliders, [c]: clampSlider(v, p.concepts[c]) });
-  const reset = () => p.onChange(Object.fromEntries(Object.keys(p.concepts).map((c) => [c, 0])));
+  const concepts = p.pcaMap.concepts;
+  const ids = Object.keys(concepts);
+  const set = (c: string, v: number) => p.onChange({ ...p.sliders, [c]: clampSlider(v, concepts[c]) });
+  const reset = () => p.onChange(Object.fromEntries(ids.map((c) => [c, 0])));
+  const allZero = ids.every((c) => (p.sliders[c] ?? 0) === 0);
+
+  const focusIndex = Math.max(0, ids.indexOf(p.focus));
+  const fm = concepts[p.focus];
+  const note = faderNote(p.focus, fm, p.sliders[p.focus] ?? 0, p.pcaMap);
+  const contrast = contrastOf(p.focus, fm);
+  const pairs = fm.positive_points.length;
 
   return (
-    <section aria-label="Mixing console" className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-full border border-line p-0.5 text-xs">
-          {(["static", "live"] as Mode[]).map((m) => {
-            const disabled = m === "live" && !p.liveEnabled;
-            return (
-              <button
-                key={m}
-                role="radio"
-                aria-checked={p.mode === m}
-                disabled={disabled}
-                title={disabled ? "Live mode is not configured for this deployment" : undefined}
-                onClick={() => p.onMode(m)}
-                className={`rounded-full px-3 py-1.5 transition-colors ${
-                  p.mode === m ? "bg-paper text-ink" : "text-muted hover:text-paper"
-                } disabled:cursor-not-allowed disabled:opacity-40`}
-              >
-                {m === "static" ? "Instant Showcase" : "Live GPU Inference"}
-              </button>
-            );
-          })}
-        </div>
-        <button onClick={reset} className="rounded-md border border-line px-2.5 py-1.5 text-xs text-muted hover:text-paper">
-          Reset all (0.0)
-        </button>
-      </div>
+    <section aria-labelledby="desk-h" className="flex flex-col gap-5">
+      <header className="space-y-1.5">
+        <h2 id="desk-h" className="text-[17px] font-semibold tracking-[-0.01em] text-ink text-balance">
+          Three faders, three directions inside the model
+        </h2>
+        <p className="text-sm leading-relaxed text-dim text-pretty">
+          No system prompt, no fine-tuning: each fader adds a direction to the model's internal state.
+        </p>
+      </header>
 
-      <div className="flex flex-wrap gap-2">
-        {p.presets.map((pr) => (
-          <button
-            key={pr.name}
-            onClick={() => p.onChange(pr.sliders)}
-            aria-pressed={p.activePreset === pr.name}
-            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-              p.activePreset === pr.name ? "border-accent text-accent" : "border-line text-muted hover:text-paper"
-            }`}
-          >
-            {pr.name}
-          </button>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {ids.map((c, i) => (
+          <Channel
+            key={c}
+            id={c}
+            meta={concepts[c]}
+            color={conceptColor(c, i)}
+            value={p.sliders[c] ?? 0}
+            focused={p.focus === c}
+            ticks={p.presets
+              .map((pr) => ({ name: pr.tick, v: pr.sliders[c] ?? 0 }))
+              .filter((t) => t.v !== 0)}
+            onFocus={() => p.onFocus(c)}
+            onSet={(v) => set(c, v)}
+          />
         ))}
       </div>
 
-      <div className="space-y-4">
-        {Object.entries(p.concepts).map(([c, m]) => {
-          const v = p.sliders[c] ?? 0;
-          const pct = ((v - m.alpha_min) / (m.alpha_max - m.alpha_min)) * 100;
-          const mid = 50;
-          const color = v >= 0 ? "var(--color-pos)" : "var(--color-neg)";
-          const track = `linear-gradient(to right, var(--color-line) ${Math.min(pct, mid)}%, ${color} ${Math.min(pct, mid)}%, ${color} ${Math.max(pct, mid)}%, var(--color-line) ${Math.max(pct, mid)}%)`;
+      {/* Live note, ruled back up to the channel it describes. */}
+      <div className="relative -mt-2 pt-4">
+        <span
+          aria-hidden
+          className="absolute top-0 h-4 border-l border-tape/60 transition-[left] duration-300 ease-out-expo"
+          style={{ left: `${((focusIndex + 0.5) / ids.length) * 100}%` }}
+        />
+        <div key={`${p.focus}:${note.head}`} className="tape note-swap px-4 pt-2.5 pb-2">
+          <p className="text-[21px] leading-none">{note.head}</p>
+          <p className="mt-1.5 text-[17px] leading-snug">{note.body}</p>
+          {note.warn && <p className="mt-1 text-[17px] leading-snug text-[#a3261a]">{note.warn}</p>}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Presets">
+        {p.presets.map((pr) => {
+          const on = p.activePreset === pr.name;
           return (
-            <div
-              key={c}
-              onFocus={() => p.onFocus(c)}
-              onPointerDown={() => p.onFocus(c)}
-              className={`rounded-lg border p-3 transition-colors ${p.focus === c ? "border-line bg-panel" : "border-transparent"}`}
+            <button
+              key={pr.name}
+              onClick={() => p.onChange(pr.sliders)}
+              aria-pressed={on}
+              className={`rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                on ? "border-tape bg-tape text-tape-ink" : "border-rule-strong text-body hover:border-dim hover:text-ink"
+              }`}
             >
-              <div className="flex items-baseline justify-between">
-                <label htmlFor={`fader-${c}`} className="text-sm font-medium">{m.label}</label>
-                <input
-                  type="number"
-                  aria-label={`${m.label} value`}
-                  value={v}
-                  step={m.step}
-                  min={m.alpha_min}
-                  max={m.alpha_max}
-                  onChange={(e) => set(c, Number(e.target.value) || 0)}
-                  className="w-20 rounded bg-transparent text-right font-mono text-sm tabular-nums outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-              <input
-                id={`fader-${c}`}
-                className="fader mt-1"
-                type="range"
-                min={m.alpha_min}
-                max={m.alpha_max}
-                step={m.step}
-                value={v}
-                style={{ ["--track" as string]: track }}
-                onChange={(e) => set(c, Number(e.target.value))}
-                onDoubleClick={() => set(c, 0)}
-              />
-              <div className="flex justify-between text-[11px] text-muted">
-                <span>← {m.min_label}</span>
-                <span>{m.max_label} →</span>
-              </div>
-            </div>
+              {pr.name}
+            </button>
           );
         })}
+        <button
+          onClick={reset}
+          disabled={allZero}
+          className="ml-auto rounded-md px-2 py-1.5 text-[13px] text-dim underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink disabled:no-underline disabled:opacity-40"
+        >
+          Reset to 0
+        </button>
       </div>
+
+      <p className="text-[13px] leading-relaxed text-dim text-pretty">
+        <span className="font-medium text-body">Where the {shortName(p.focus, fm)} direction comes from:</span> we asked the
+        model {pairs} questions twice, once told to “{contrast.pos}”, once to “{contrast.neg}”. The direction is the
+        difference between the two average internal states at layer {p.pcaMap.target_layer}, scaled to length 1.
+      </p>
     </section>
+  );
+}
+
+interface ChannelProps {
+  id: string;
+  meta: ConceptMeta;
+  color: string;
+  value: number;
+  focused: boolean;
+  ticks: { name: string; v: number }[];
+  onFocus: () => void;
+  onSet: (v: number) => void;
+}
+
+function Channel({ id, meta, color, value, focused, ticks, onFocus, onSet }: ChannelProps) {
+  const span = meta.alpha_max - meta.alpha_min;
+  const toTop = (v: number) => `${(1 - (v - meta.alpha_min) / span) * 100}%`;
+  const zeroTop = toTop(0);
+  const capTop = toTop(value);
+  const stableTop = toTop(meta.alpha_max * STABLE_FRACTION);
+  const stableBottom = toTop(meta.alpha_max * -STABLE_FRACTION);
+  const scale = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((f) => f * meta.alpha_max);
+  const inputId = `fader-${id}`;
+
+  return (
+    <div
+      onFocus={onFocus}
+      onPointerDown={onFocus}
+      className={`flex flex-col items-center rounded-lg px-1.5 pt-2.5 pb-2.5 transition-colors duration-200 ${
+        focused ? "bg-white/[0.035]" : ""
+      }`}
+    >
+      <label htmlFor={inputId} className="tape block w-full max-w-[120px] px-2 pt-1.5 pb-1 text-center text-[20px] sm:text-[22px]">
+        {shortName(id, meta)}
+        <svg aria-hidden viewBox="0 0 100 6" preserveAspectRatio="none" className="mx-auto mt-0.5 block h-1.5 w-3/4">
+          <path d="M2 4 C 25 1.5, 55 5.5, 98 2.5" fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      </label>
+
+      <span className="mt-2.5 text-[11px] font-medium text-dim">{meta.max_label}</span>
+
+      <div className="track relative my-2 w-full">
+        {/* well */}
+        <div className="absolute inset-y-0 left-[34%] w-2 -translate-x-1/2 overflow-hidden rounded-full bg-well shadow-[inset_0_1px_3px_rgb(0_0_0/0.8)]">
+          <div className="hatch absolute inset-x-0 top-0" style={{ height: stableTop }} />
+          <div className="hatch absolute inset-x-0 bottom-0" style={{ top: stableBottom }} />
+          <div
+            className="absolute inset-x-0"
+            style={{
+              top: value >= 0 ? capTop : zeroTop,
+              bottom: `calc(100% - ${value >= 0 ? zeroTop : capTop})`,
+              background: color,
+            }}
+          />
+        </div>
+        {/* scale marks on the left of the well */}
+        {scale.map((v) => (
+          <span
+            key={v}
+            aria-hidden
+            className={`absolute h-px -translate-y-1/2 ${v === 0 ? "w-4 bg-dim" : "w-2 bg-rule-strong"}`}
+            style={{ top: toTop(v), right: v === 0 ? "calc(66% + 6px)" : "calc(66% + 8px)" }}
+          />
+        ))}
+        {/* grease-pencil preset marks on the right */}
+        {ticks.map((t) => (
+          <span
+            key={t.name}
+            aria-hidden
+            className="absolute left-[calc(34%+24px)] flex -translate-y-1/2 items-center gap-1 font-marker text-[14px] leading-none whitespace-nowrap"
+            style={{ top: toTop(t.v), color }}
+          >
+            <span className="h-[2px] w-2.5 rounded-full" style={{ background: color }} />
+            <span className="hidden opacity-90 sm:inline">{t.name}</span>
+          </span>
+        ))}
+        <input
+          id={inputId}
+          className="fader-input"
+          type="range"
+          min={meta.alpha_min}
+          max={meta.alpha_max}
+          step={meta.step}
+          value={value}
+          aria-valuetext={`${fmt(value)}, ${value > 0 ? meta.max_label : value < 0 ? meta.min_label : "neutral"}`}
+          onChange={(e) => onSet(Number(e.target.value))}
+          onDoubleClick={() => onSet(0)}
+        />
+        {/* cap */}
+        <div
+          aria-hidden
+          className="fader-cap pointer-events-none absolute left-[34%] flex h-6 w-10 -translate-x-1/2 -translate-y-1/2 items-center rounded-[3px] bg-[linear-gradient(#f3f0e8,#cbc7bc)] shadow-[0_3px_6px_rgb(0_0_0/0.6),inset_0_1px_0_rgb(255_255_255/0.7)]"
+          style={{ top: capTop }}
+        >
+          <span className="mx-auto h-[3px] w-full" style={{ background: color }} />
+        </div>
+      </div>
+
+      <span className="text-[11px] font-medium text-dim">{meta.min_label}</span>
+
+      <input
+        type="number"
+        aria-label={`${meta.label} value`}
+        value={value}
+        step={meta.step}
+        min={meta.alpha_min}
+        max={meta.alpha_max}
+        onChange={(e) => onSet(Number(e.target.value) || 0)}
+        className="mt-2 w-16 rounded-md border border-rule-strong bg-well py-1 text-center text-[17px] font-medium text-ink outline-none [appearance:textfield] focus:border-tape [&::-webkit-inner-spin-button]:appearance-none"
+      />
+    </div>
   );
 }

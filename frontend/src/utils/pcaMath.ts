@@ -42,12 +42,3 @@ export function sliderDistance(a: Sliders, b: Sliders, concepts: Record<string, 
   }
   return Math.sqrt(s);
 }
-
-const SHORT: Record<string, string> = { conciseness: "concise", humor: "humor", technical_depth: "tech" };
-
-export function equation(sliders: Sliders): string {
-  const terms = Object.entries(sliders)
-    .filter(([, a]) => a !== 0)
-    .map(([c, a]) => `${a < 0 ? "−" : "+"} ${Math.abs(a).toFixed(1)}·v_${SHORT[c] ?? c}`);
-  return terms.length ? `h′ = h ${terms.join(" ")}` : "h′ = h";
-}
