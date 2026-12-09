@@ -19,7 +19,7 @@ Parameters:
     Default: 15
   SliderLimit:
     Type: Number
-    Default: 20
+    Default: 60  # must be >= alpha_max in pca_map.json
 
 Resources:
   RateLimitTable:

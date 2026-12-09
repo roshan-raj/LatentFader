@@ -19,7 +19,8 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
   const origin: Vec2 = baseline ?? [0, 0];
   const live = steeredCoord(origin, sliders, pcaMap.concepts);
 
-  // Fixed world bounds: every data point plus the furthest any slider combination can reach.
+  // Fixed world bounds: every data point plus the furthest any single fader can reach.
+  // Extreme multi-fader mixes can exceed this; those markers are pinned to the edge.
   const bounds = useMemo(() => {
     const xs: number[] = [];
     const ys: number[] = [];
@@ -30,8 +31,8 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
         xs.push(x);
         ys.push(y);
       }
-      reachX += m.alpha_max * Math.abs(m.projected_axis[0]);
-      reachY += m.alpha_max * Math.abs(m.projected_axis[1]);
+      reachX = Math.max(reachX, m.alpha_max * Math.abs(m.projected_axis[0]));
+      reachY = Math.max(reachY, m.alpha_max * Math.abs(m.projected_axis[1]));
     }
     xs.push(-reachX, reachX);
     ys.push(-reachY, reachY);
@@ -57,17 +58,22 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
     const s = Math.min(w / (bounds.x1 - bounds.x0), h / (bounds.y1 - bounds.y0));
     const cx = (bounds.x0 + bounds.x1) / 2;
     const cy = (bounds.y0 + bounds.y1) / 2;
-    const X = (x: number) => w / 2 + (x - cx) * s;
-    const Y = (y: number) => h / 2 - (y - cy) * s;
+    const M = 8;
+    const clampPx = (v: number, max: number) => Math.min(max - M, Math.max(M, v));
+    const Xr = (x: number) => w / 2 + (x - cx) * s;
+    const Yr = (y: number) => h / 2 - (y - cy) * s;
+    // Markers are pinned inside the canvas; lines use the raw transform and are clipped.
+    const X = (x: number) => clampPx(Xr(x), w);
+    const Y = (y: number) => clampPx(Yr(y), h);
 
     // axes through the PCA origin
     ctx.strokeStyle = COLORS.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, Y(0));
-    ctx.lineTo(w, Y(0));
-    ctx.moveTo(X(0), 0);
-    ctx.lineTo(X(0), h);
+    ctx.moveTo(0, Yr(0));
+    ctx.lineTo(w, Yr(0));
+    ctx.moveTo(Xr(0), 0);
+    ctx.lineTo(Xr(0), h);
     ctx.stroke();
 
     const dot = (p: Vec2, color: string, r: number) => {
@@ -95,8 +101,8 @@ export default function VectorMap({ pcaMap, focus, baseline, sliders, reported }
       ctx.strokeStyle = c === focus ? "#ffffff40" : "#ffffff18";
       ctx.setLineDash([2, 4]);
       ctx.beginPath();
-      ctx.moveTo(X(origin[0] + m.alpha_min * ux), Y(origin[1] + m.alpha_min * uy));
-      ctx.lineTo(X(origin[0] + m.alpha_max * ux), Y(origin[1] + m.alpha_max * uy));
+      ctx.moveTo(Xr(origin[0] + m.alpha_min * ux), Yr(origin[1] + m.alpha_min * uy));
+      ctx.lineTo(Xr(origin[0] + m.alpha_max * ux), Yr(origin[1] + m.alpha_max * uy));
       ctx.stroke();
     }
     ctx.setLineDash([]);

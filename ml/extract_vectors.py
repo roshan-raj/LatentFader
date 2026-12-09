@@ -76,6 +76,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=MODEL_ID)
     ap.add_argument("--layers", help="candidate layer range, e.g. 14-24 (default: middle 40-68%%)")
+    ap.add_argument("--layer", type=int, help="force l* instead of the Fisher argmax")
     ap.add_argument("--alpha-frac", type=float, default=0.65, help="alpha_max = round(frac * mean residual norm, 1)")
     ap.add_argument("--batch-size", type=int, default=8)
     args = ap.parse_args()
@@ -99,7 +100,9 @@ def main():
     scores = {c: {l: fisher(acts[c][0][l], acts[c][1][l])[0] for l in layers} for c in CONCEPTS}
     norm = {c: {l: s / max(scores[c].values()) for l, s in scores[c].items()} for c in CONCEPTS}
     combined = {l: float(np.mean([norm[c][l] for c in CONCEPTS])) for l in layers}
-    best = max(combined, key=combined.get)
+    best = args.layer if args.layer is not None else max(combined, key=combined.get)
+    if best not in layers:
+        raise SystemExit(f"--layer {best} is outside the candidate range {layers[0]}..{layers[-1]}")
 
     print("\nlayer  " + "  ".join(f"{c[:12]:>12}" for c in CONCEPTS) + "  combined")
     for l in layers:
@@ -112,7 +115,7 @@ def main():
     step = 0.5 if alpha_max <= 40 else 1.0
     print(f"\nmean residual norm at l*={best}: {mean_norm:.2f} -> alpha_max={alpha_max}")
 
-    pca = PCA(n_components=2).fit(all_h.numpy())
+    pca = PCA(n_components=2, svd_solver="full").fit(all_h.numpy())
     W = torch.tensor(pca.components_, dtype=torch.float32)
     mu = torch.tensor(pca.mean_, dtype=torch.float32)
     print(f"PCA explained variance ratio: {pca.explained_variance_ratio_.round(3).tolist()}")

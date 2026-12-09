@@ -52,7 +52,7 @@ class ProxyTests(unittest.TestCase):
         r = index.handler(event({"prompt": "hi", "sliders": {"humor": 999, "conciseness": -3.5}}), None)
         self.assertEqual(r["statusCode"], 200)
         sent = self.rp.call_args[0][0]
-        self.assertEqual(sent["sliders"], {"humor": 20.0, "conciseness": -3.5})
+        self.assertEqual(sent["sliders"], {"humor": 60.0, "conciseness": -3.5})
         self.assertNotIn("rp_secret", r["body"])
 
     def test_rate_limit(self):
