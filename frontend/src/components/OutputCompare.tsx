@@ -21,7 +21,7 @@ function Card({ title, side, accent, loading }: { title: string; side: Side; acc
   return (
     <article className={`flex min-h-48 flex-col rounded-lg border bg-panel p-4 ${accent ? "border-accent/40" : "border-line"}`}>
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h3 className={`text-xs font-semibold uppercase tracking-wider ${accent ? "text-accent" : "text-muted"}`}>{title}</h3>
+        <h3 className={`text-xs font-semibold tracking-wide ${accent ? "text-accent" : "text-muted"}`}>{title}</h3>
         {side.metrics && (
           <div className="flex gap-1.5">
             <Badge>{side.metrics.tokens_generated} tok</Badge>

@@ -29,10 +29,10 @@ def handler(job: dict) -> dict:
     inp = job.get("input") or {}
     prompt = inp.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip():
-        return {"error": "prompt is required", "status": 400}
+        return {"client_error": "prompt is required", "status": 400}
     prompt = prompt.strip()
     if len(prompt) > MAX_PROMPT_CHARS:
-        return {"error": f"prompt exceeds {MAX_PROMPT_CHARS} characters", "status": 400}
+        return {"client_error": f"prompt exceeds {MAX_PROMPT_CHARS} characters", "status": 400}
 
     sliders = STEERER.clamp_sliders(inp.get("sliders") if isinstance(inp.get("sliders"), dict) else {})
     compare = bool(inp.get("compare_baseline", True))

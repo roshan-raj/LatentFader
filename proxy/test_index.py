@@ -86,6 +86,13 @@ class ProxyTests(unittest.TestCase):
         resp.__enter__.return_value.read.return_value = json.dumps({"status": "IN_QUEUE"}).encode()
         with mock.patch("urllib.request.urlopen", return_value=resp):
             self.assertEqual(index.call_runpod({"prompt": "hi"})[0], 504)
+        resp.__enter__.return_value.read.return_value = json.dumps(
+            {"status": "COMPLETED", "output": {"client_error": "prompt is required", "status": 400}}).encode()
+        with mock.patch("urllib.request.urlopen", return_value=resp):
+            self.assertEqual(index.call_runpod({"prompt": "hi"}), (400, {"error": "prompt is required"}))
+        resp.__enter__.return_value.read.return_value = json.dumps({"status": "FAILED", "error": "boom"}).encode()
+        with mock.patch("urllib.request.urlopen", return_value=resp):
+            self.assertEqual(index.call_runpod({"prompt": "hi"})[0], 502)
 
 
 if __name__ == "__main__":

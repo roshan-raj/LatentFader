@@ -152,9 +152,10 @@ def call_runpod(payload: dict) -> tuple[int, dict]:
     status = data.get("status")
     if status == "COMPLETED":
         out = data.get("output") or {}
-        if isinstance(out, dict) and out.get("error"):
-            code = out.get("status", 502)
-            return (code if code in (400, 422) else 502), {"error": out["error"]}
+        # The worker reports bad input as `client_error`: the RunPod SDK would hoist
+        # a plain `error` key out of the output and mark the job FAILED.
+        if isinstance(out, dict) and out.get("client_error"):
+            return 400, {"error": out["client_error"]}
         return 200, out
     if status in ("IN_QUEUE", "IN_PROGRESS"):
         return 504, {"error": "inference still running (cold start?) - try again shortly"}
