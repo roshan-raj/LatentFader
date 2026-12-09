@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/presets.ts","./src/vite-env.d.ts","./src/components/mixingconsole.tsx","./src/components/outputcompare.tsx","./src/components/vectormap.tsx","./src/services/api.ts","./src/types/steering.ts","./src/utils/pcamath.ts","./vite.config.ts"],"version":"5.9.3"}

@@ -1,0 +1,4 @@
+transformers==4.45.2
+accelerate>=0.33
+runpod>=1.7
+numpy<2

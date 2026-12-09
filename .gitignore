@@ -1,0 +1,10 @@
+.venv/
+node_modules/
+dist/
+.env
+frontend/.env
+__pycache__/
+*.pyc
+.DS_Store
+.aws-sam/
+ml/outputs/

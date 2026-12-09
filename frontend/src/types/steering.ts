@@ -1,0 +1,68 @@
+export type Vec2 = [number, number];
+export type Sliders = Record<string, number>;
+
+export interface ConceptMeta {
+  label: string;
+  min_label: string;
+  max_label: string;
+  alpha_min: number;
+  alpha_max: number;
+  step: number;
+  projected_axis: Vec2;
+  fisher_score?: number;
+  positive_points: Vec2[];
+  negative_points: Vec2[];
+}
+
+export interface PcaMap {
+  model_id: string;
+  target_layer: number;
+  hidden_dim: number;
+  num_layers?: number;
+  mean_residual_norm?: number;
+  pca: { mean: number[]; components: number[][]; explained_variance_ratio?: number[] };
+  concepts: Record<string, ConceptMeta>;
+}
+
+export interface Metrics {
+  inference_ms: number;
+  tokens_generated: number;
+}
+
+export interface DemoPreset {
+  name: string;
+  sliders: Sliders;
+  steered_coord: Vec2;
+  output: string;
+  metrics?: Metrics;
+}
+
+export interface DemoPrompt {
+  id: string;
+  prompt: string;
+  baseline_coord: Vec2;
+  baseline_output: string;
+  baseline_metrics?: Metrics;
+  presets: DemoPreset[];
+}
+
+export interface DemoData {
+  model_id?: string;
+  target_layer?: number;
+  prompts: DemoPrompt[];
+}
+
+export interface GenerateRequest {
+  prompt: string;
+  sliders: Sliders;
+  compare_baseline: boolean;
+}
+
+export interface GenerateResponse {
+  steered_output: string;
+  baseline_output: string | null;
+  coordinates: { baseline: Vec2; steered: Vec2 };
+  metrics: Metrics;
+}
+
+export type Mode = "static" | "live";
