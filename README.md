@@ -2,7 +2,7 @@
 
 **Mixing-desk faders for an LLM's personality.** Drag a slider and the model gets more concise, funnier or more technical. This is done by nudging the model's internal activations, not by changing the prompt or retraining it.
 
-A 2D map shows where each slider mix moves the model's internal state, updating live as you drag.
+A 2D map shows where each slider mix moves the model's internal state, updating live as you drag. A level meter beside each fader shows how much of that direction the state already holds, and a short section under the equation compares steering with abliteration.
 
 - **Model:** `Qwen/Qwen2.5-3B-Instruct`
 - **Technique:** Contrastive Activation Addition (CAA)
@@ -22,6 +22,17 @@ A 2D map shows where each slider mix moves the model's internal state, updating 
    ```
 
 4. **Visualize.** All internal states are projected onto a 2D map (PCA). The projection is linear, so the browser can compute where a slider mix lands **instantly**, without calling the model.
+5. **Meter.** Each fader has a level meter showing `h·v`: how far the state at the end of your prompt points along that direction. Every prompt starts somewhere (e.g. *"Explain how DNS works."* already leans verbose, −16.6). A fader adds α to its own meter and `α·cos` to the others, since the directions overlap a little. This is also linear, so the browser computes it exactly. Ticks on the meter mark where the two contrast-prompt groups sit on average.
+
+### Steering vs. abliteration
+
+The same vector can be used three ways. The site explains all three under the equation (open it directly with `#abliteration`):
+
+| | Operation | What it does |
+| --- | --- | --- |
+| **Steering** (what the faders do) | `h' = h + α·v` | Adds a fixed amount at layer 24 while generating. Weights untouched. |
+| **Ablation** | `h' = h − (h·v)·v` | Removes whatever amount is there, token by token. |
+| **Abliteration** | `W' = W − v·vᵀ·W` | The same removal baked into every matrix that writes to the residual stream, in all 36 layers. Produces a new checkpoint. Best known for removing refusals ([Arditi et al., 2024](https://arxiv.org/abs/2406.11717)); this project doesn't do that. |
 
 ### What we found
 
@@ -29,7 +40,9 @@ A 2D map shows where each slider mix moves the model's internal state, updating 
 | --- | --- |
 | Best layer | **24** of 36 (picked automatically by a Fisher-ratio separation score) |
 | Slider range | **±51.2** (0.65 × the average size of the internal state at that layer) |
-| Where it stays coherent | up to about ¾ of the range; the extremes get silly, especially humor |
+| Where it stays coherent | up to about ¾ of the range. In a sweep over 3 prompts, factual errors appeared at ¾ only on the funny and the simple (ELI5) sides; terse, verbose, serious and expert stayed coherent even at full range |
+| What predicts breakdown | how far you push. How unnatural the output looks to the unsteered model tracks push size (r ≈ 0.7), not whether the meter has gone past the contrast groups (r ≈ 0.25) |
+| Removing a direction instead of adding it | not useful on these faders: ablating a fader's direction at every layer changed the 6 showcase answers no more than ablating a random direction of the same size, so the UI has no remove switch |
 
 Example: *"Explain how DNS works."*
 
@@ -74,7 +87,8 @@ Example: *"Explain how DNS works."*
 ml/          Extract steering vectors, validate them, precompute demo outputs
 worker/      RunPod GPU worker (Dockerfile, handler, shared steering code)
 proxy/       Lambda: CORS, input checks, rate limit, RunPod relay (+ tests)
-frontend/    React + Vite + Tailwind app (sliders, map, side-by-side outputs)
+frontend/    React + Vite + Tailwind app (faders + level meters, map, equation,
+             steering-vs-abliteration section, side-by-side outputs)
 sst.config.ts   AWS infrastructure
 SPEC.md      Full original spec + decisions that changed
 NEXT_STEPS.md   What's left to deploy
@@ -130,9 +144,9 @@ ml/.venv/bin/python ml/generate_demo_data.py     # ~5 min on an M4
 
 | Script | What it does | Writes |
 | --- | --- | --- |
-| `extract_vectors.py` | Scores layers 14–24, saves one unit vector per concept, fits the 2D map | `worker/artifacts/*.pt`, `pca_map.json` (also copied to the frontend) |
+| `extract_vectors.py` | Scores layers 14–24, saves one unit vector per concept, fits the 2D map, records each contrast group's average meter reading (`cluster_readings`) | `worker/artifacts/*.pt`, `pca_map.json` (also copied to the frontend) |
 | `validate_steering.py` | Prints generations at several slider values so you can eyeball the effect | stdout |
-| `generate_demo_data.py` | Precomputes baseline + preset outputs | `frontend/public/data/demo_data.json` |
+| `generate_demo_data.py` | Precomputes baseline + preset outputs and each prompt's baseline meter readings (`baseline_reading`) | `frontend/public/data/demo_data.json` |
 
 Useful flags for `extract_vectors.py`: `--layer N` (force a layer), `--layers 14-24`, `--alpha-frac 0.65`.
 
@@ -167,8 +181,12 @@ On RunPod, use an A4000 or L4 GPU with min workers 0 and max 1–2. Full steps a
 ```json
 { "steered_output": "...", "baseline_output": "...",
   "coordinates": { "baseline": [9.87, 8.35], "steered": [-6.43, -34.04] },
+  "readings": { "baseline": { "conciseness": -16.62, "humor": -0.93, "technical_depth": 8.39 },
+                "steered":  { "conciseness": -25.49, "humor": 44.8,  "technical_depth": -19.54 } },
   "metrics": { "inference_ms": 1420, "tokens_generated": 94 } }
 ```
+
+`readings` are the level-meter values (`h·v` per concept at layer 24, on the prompt's last token), before and after steering.
 
 ---
 
@@ -228,3 +246,4 @@ cd frontend && npm run build                                # typecheck + bundle
 - **CORS is handled in `proxy/index.py`.** The Function URL deliberately has CORS off, so headers aren't duplicated.
 - **The worker reports bad input as `client_error`, not `error`.** The RunPod SDK treats `error` as a failed job.
 - **After re-running extraction, redeploy.** The proxy's slider limit is derived from `pca_map.json` at deploy time.
+- **The meters need two data fields.** `cluster_readings` (in `pca_map.json`) and `baseline_reading` (per prompt in `demo_data.json`) come from the ML scripts above. Without them the meters show no level and the ticks disappear; nothing breaks.
