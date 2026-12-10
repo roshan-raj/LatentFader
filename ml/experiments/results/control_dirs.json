@@ -1,0 +1,26 @@
+{
+ "matched-1": {
+  "mean_abs_proj": 12.45,
+  "max_cos_to_concepts": 0.154
+ },
+ "matched-2": {
+  "mean_abs_proj": 16.99,
+  "max_cos_to_concepts": 0.142
+ },
+ "matched-3": {
+  "mean_abs_proj": 13.43,
+  "max_cos_to_concepts": 0.166
+ },
+ "matched-4": {
+  "mean_abs_proj": 13.16,
+  "max_cos_to_concepts": 0.315
+ },
+ "isotropic-1": {
+  "mean_abs_proj": 2.85,
+  "max_cos_to_concepts": 0.026
+ },
+ "isotropic-2": {
+  "mean_abs_proj": 0.59,
+  "max_cos_to_concepts": 0.018
+ }
+}

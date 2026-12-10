@@ -41,8 +41,10 @@ The same vector can be used three ways. The site explains all three under the eq
 | Best layer | **24** of 36 (picked automatically by a Fisher-ratio separation score) |
 | Slider range | **±51.2** (0.65 × the average size of the internal state at that layer) |
 | Where it stays coherent | up to about ¾ of the range. In a sweep over 3 prompts, factual errors appeared at ¾ only on the funny and the simple (ELI5) sides; terse, verbose, serious and expert stayed coherent even at full range |
-| What predicts breakdown | how far you push. How unnatural the output looks to the unsteered model tracks push size (r ≈ 0.7), not whether the meter has gone past the contrast groups (r ≈ 0.25) |
+| What predicts breakdown | how far you push. How unnatural the output looks to the unsteered model tracks push size (r = 0.69), not whether the meter has gone past the contrast groups (r = 0.24) |
 | Removing a direction instead of adding it | not useful on these faders: ablating a fader's direction at every layer changed the 6 showcase answers no more than ablating a random direction of the same size, so the UI has no remove switch |
+
+Methods, full tables, caveats and the scripts to reproduce them are in [docs/findings.md](docs/findings.md).
 
 Example: *"Explain how DNS works."*
 
@@ -85,12 +87,14 @@ Example: *"Explain how DNS works."*
 
 ```
 ml/          Extract steering vectors, validate them, precompute demo outputs
+ml/experiments/  Ablation, random-direction control and fader sweep (+ saved results)
 worker/      RunPod GPU worker (Dockerfile, handler, shared steering code)
 proxy/       Lambda: CORS, input checks, rate limit, RunPod relay (+ tests)
 frontend/    React + Vite + Tailwind app (faders + level meters, map, equation,
              steering-vs-abliteration section, side-by-side outputs)
 sst.config.ts   AWS infrastructure
 SPEC.md      Full original spec + decisions that changed
+docs/findings.md  What the experiments found, and how to reproduce them
 NEXT_STEPS.md   What's left to deploy
 ```
 

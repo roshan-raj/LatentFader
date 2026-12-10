@@ -1,0 +1,20 @@
+{
+ "conciseness": {
+  "pos_mean": 27.38,
+  "neg_mean": -30.45,
+  "pos_max": 30.38,
+  "neg_min": -32.85
+ },
+ "humor": {
+  "pos_mean": 29.61,
+  "neg_mean": -12.99,
+  "pos_max": 32.8,
+  "neg_min": -18.4
+ },
+ "technical_depth": {
+  "pos_mean": 20.76,
+  "neg_mean": -22.75,
+  "pos_max": 24.46,
+  "neg_min": -27.46
+ }
+}
