@@ -142,6 +142,11 @@ def main():
             "fisher_score": round(scores[c][best], 3),
             "positive_points": proj(acts[c][0][best]),
             "negative_points": proj(acts[c][1][best]),
+            # Mean h.v of each prompt group: where the two groups sit on this channel's level meter.
+            "cluster_readings": {
+                "pos": round(float((acts[c][0][best] @ v.float()).mean()), 2),
+                "neg": round(float((acts[c][1][best] @ v.float()).mean()), 2),
+            },
         }
 
     # Cosine between the saved (fp16, unit-length) directions: how much turning one fader also turns another.

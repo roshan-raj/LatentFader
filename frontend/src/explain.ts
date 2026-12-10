@@ -43,11 +43,23 @@ export function fmt(v: number, signed = true): string {
 export const STABLE_FRACTION = 0.75;
 
 /** The live note for the channel the visitor is touching: one sentence, which mentions the unstable zone when the fader is in it. */
-export function faderNote(id: string, m: ConceptMeta, v: number, pcaMap: PcaMap): { head: string; body: string; unstable?: boolean } {
+export function faderNote(
+  id: string,
+  m: ConceptMeta,
+  v: number,
+  pcaMap: PcaMap,
+  start?: number | null,
+): { head: string; body: string; unstable?: boolean } {
   const name = shortName(id, m);
   const c = contrastOf(id, m);
   if (v === 0) {
-    return { head: `${name} at 0`, body: "Nothing added on this channel. The model answers the way it normally would." };
+    const lean = start != null ? leanOf(start, m) : null;
+    const body = lean
+      ? `Nothing added on this channel; the meter shows your prompt already ${
+          lean === "between" ? "sits between the two prompt groups" : `leans toward “${lean === "pos" ? c.pos : c.neg}”`
+        }.`
+      : "Nothing added on this channel. The model answers the way it normally would.";
+    return { head: `${name} at 0`, body };
   }
   const norm = pcaMap.mean_residual_norm;
   const share = norm ? Math.round((Math.abs(v) / norm) * 100) : null;
@@ -59,6 +71,17 @@ export function faderNote(id: string, m: ConceptMeta, v: number, pcaMap: PcaMap)
     (share != null ? `: a push ${share}% the size of the model's own state` : "") +
     (unstable ? ", deep in the hatched zone where answers start to fall apart." : ".");
   return { head: `${name} ${fmt(v)}`, body, unstable };
+}
+
+/**
+ * Which prompt group a reading is nearer, as a share of the gap between the two group means
+ * (0 = the negative group's mean, 1 = the positive group's). The middle fifth counts as between.
+ */
+function leanOf(reading: number, m: ConceptMeta): "pos" | "neg" | "between" | null {
+  const g = m.cluster_readings;
+  if (!g || g.pos === g.neg) return null;
+  const t = (reading - g.neg) / (g.pos - g.neg);
+  return t < 0.4 ? "neg" : t > 0.6 ? "pos" : "between";
 }
 
 /** Plain summary for screen readers, announced once dragging settles. */

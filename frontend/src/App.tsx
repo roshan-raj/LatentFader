@@ -7,7 +7,7 @@ import VectorMap from "./components/VectorMap";
 import { mixSummary } from "./explain";
 import { resolvePresets } from "./presets";
 import { ApiError, generateLive, loadContrastPrompts, loadDemoData, loadPcaMap, loadRuntimeConfig } from "./services/api";
-import type { ContrastPrompts, DemoData, GenerateResponse, Mode, PcaMap, Sliders, Vec2 } from "./types/steering";
+import type { ContrastPrompts, DemoData, GenerateResponse, Mode, PcaMap, Readings, Sliders, Vec2 } from "./types/steering";
 import { sliderDistance, zeroSliders } from "./utils/pcaMath";
 
 /** The mix a first visit opens on, so the difference is visible before anything is touched. */
@@ -132,11 +132,13 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
   };
 
   let baselineCoord: Vec2 | null;
+  let startReading: Readings | null;
   let reported: Vec2 | null = null;
   let compare: React.ComponentProps<typeof OutputCompare>;
 
   if (mode === "static" && demoPrompt && nearest) {
     baselineCoord = demoPrompt.baseline_coord;
+    startReading = demoPrompt.baseline_reading ?? null;
     if (nearest.exact) reported = nearest.preset.steered_coord;
     const presetCount = demoPrompt.presets.length;
     compare = {
@@ -154,6 +156,8 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
   } else {
     const fresh = liveResult && sliderDistance(liveResult.sliders, sliders, concepts) < 1e-6;
     baselineCoord = liveResult?.coordinates.baseline ?? demo.prompts.find((p) => p.prompt === livePrompt.trim())?.baseline_coord ?? null;
+    startReading =
+      liveResult?.readings?.baseline ?? demo.prompts.find((p) => p.prompt === livePrompt.trim())?.baseline_reading ?? null;
     if (fresh) reported = liveResult!.coordinates.steered;
     compare = {
       baseline: { text: liveResult?.baseline_output ?? null },
@@ -272,6 +276,7 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
               presets={presets}
               activePreset={activePreset}
               inspect={inspect}
+              start={startReading}
             />
           </div>
         </aside>
@@ -295,7 +300,7 @@ function Studio({ pcaMap, demo, liveEnabled }: { pcaMap: PcaMap; demo: DemoData;
             />
           </section>
           <div className="order-4 lg:order-none">
-            <Equation pcaMap={pcaMap} sliders={sliders} inspect={inspect} />
+            <Equation pcaMap={pcaMap} sliders={sliders} inspect={inspect} focus={focus} start={startReading} />
           </div>
           <div className="order-1 lg:order-none">
             <OutputCompare {...compare} />

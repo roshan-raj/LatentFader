@@ -65,6 +65,7 @@ def main():
             "id": pid,
             "prompt": prompt,
             "baseline_coord": base["coord"],
+            "baseline_reading": base["readings"],
             "baseline_output": base["text"],
             "baseline_metrics": {"inference_ms": base["ms"], "tokens_generated": base["tokens"]},
             "presets": [],

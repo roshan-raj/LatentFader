@@ -214,7 +214,7 @@ Flat and tonal. Surfaces are layered by colour alone: well (deepest) sits inside
 
 ### Shadow Vocabulary
 - **Cap lift** (`box-shadow: 0 3px 6px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.7)`): the fader cap only, over a top-lit gradient (#f3f0e8 to #cbc7bc).
-- **Well recess** (`box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8)`): the fader well only.
+- **Well recess** (`box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8)`): the fader well, and at 2px blur the level meter beside it.
 
 ### Named Rules
 **The Hardware-Only Depth Rule.** Only physical controls get shadows. Cards, fields, chips and tape stay flat; a new surface that wants to stand out gets a different tone or a rule, not a shadow.
@@ -233,12 +233,16 @@ Off-white strip of marker lettering stuck on the desk. Tape background, tape-ink
 ### Fader Channel (signature)
 A vertical channel: tape label, top end label (dim, 11px), the track, bottom end label, value cell.
 - **Well:** 8px-wide recessed pill in well colour. Beyond 3/4 of the range both ends carry a diagonal hatch (white at 10%) marking where answers fall apart. The fill runs from zero to the cap in the channel colour.
-- **Scale:** hairline marks in strong rule to the left, a longer dim mark at zero.
+- **Scale:** hairline marks in strong rule to the left, a longer dim mark at zero. The scale sits between the meter and the well and serves both.
+- **Level meter:** a 4px recessed pill left of the scale, on the fader's own scale, reading h·v̂ for the state at the end of the prompt. Lit segments (3px on, 2px off, fixed to the track by a mask) run from zero to the reading in the channel colour; a reading past the scale lights a 6px clip square in the channel colour beyond that end. Two 12×2px ticks mark the prompt groups' averages, coloured like their map clouds (channel colour for the positive group, dim for the negative). A hollow tape square (8px, 2px border) marks the unsteered prompt once steering has moved the reading, the same mark as the map's unsteered point. Always visible; its number appears only under "Show the math", as "meter −25.5" beneath the value cell. `role="meter"` with the reading as its value text.
 - **Grease ticks:** preset positions drawn in the channel colour to the right: a short 2px stroke plus the preset's short name in marker type.
 - **Cap:** 40×24px, 3px radius, light top-lit gradient with cap lift, crossed by a 3px grip line in the channel colour.
 - **Input:** a real native range input, rotated upright and laid invisibly over the track; its focus ring is drawn on the cap (2px tape, 3px offset). Double-click resets to 0.
 - **Focused channel:** the whole channel gains a faint white wash (3.5%) on an 8px radius.
 - **Value cell:** 64px wide, well background, strong-rule border, ink 17px tabular; editable, border turns tape on focus.
+
+### Abliteration Fold
+Under the equation, behind one disclosure ("Add or remove? How the faders relate to abliteration", 14px medium body text, a 16px chevron that turns 90° on open, 200ms expo-out), folded by default; `#abliteration` opens it. Inside: a dim intro sentence, then three rows (steering, ablation, abliteration) between 1px rules, each a name with a dim status line, the equation in the equation face at 18px with the focused direction's name in its channel colour, and a 13px body gloss filled with the live meter numbers. A one-direction figure follows: two hairline number lines ("as it is", "<name> removed") carrying the groups' 3×14px average marks and the hollow tape square for your prompt, with a legend of the same marks beneath (labels never sit on the line, so they cannot collide at narrow widths). A dim paragraph closes with the negative result and the one citation.
 
 ### Buttons
 - **Primary (Generate):** tape fill, tape-ink 14px semibold, 6px radius, 6px × 16px padding. Hover drops to 90% opacity; disabled to 40%.

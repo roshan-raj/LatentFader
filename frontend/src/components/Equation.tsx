@@ -1,11 +1,24 @@
 import { conceptColor, fmt, shortName } from "../explain";
-import type { PcaMap, Sliders } from "../types/steering";
+import type { PcaMap, Readings, Sliders } from "../types/steering";
+import Abliteration from "./Abliteration";
 
 /**
  * h′ = h + α₁·v₁ + α₂·v₂ + α₃·v₃, filled with the visitor's numbers.
  * Each term carries its own plain-words gloss directly beneath it.
  */
-export default function Equation({ pcaMap, sliders, inspect }: { pcaMap: PcaMap; sliders: Sliders; inspect: boolean }) {
+export default function Equation({
+  pcaMap,
+  sliders,
+  inspect,
+  focus,
+  start,
+}: {
+  pcaMap: PcaMap;
+  sliders: Sliders;
+  inspect: boolean;
+  focus: string;
+  start: Readings | null;
+}) {
   const ids = Object.keys(pcaMap.concepts);
   const norm = pcaMap.mean_residual_norm;
 
@@ -59,6 +72,7 @@ export default function Equation({ pcaMap, sliders, inspect }: { pcaMap: PcaMap;
         one; of the layers tried, that one separates the prompt sets most cleanly.
       </p>
       {inspect && pcaMap.layer_scores && <LayerScores scores={pcaMap.layer_scores} chosen={pcaMap.target_layer} />}
+      <Abliteration pcaMap={pcaMap} sliders={sliders} focus={focus} start={start} />
     </section>
   );
 }

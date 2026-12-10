@@ -135,13 +135,22 @@ class Steerer:
         text = format_chat(self.tok, prompt, system)
         return self.tok(text, return_tensors="pt").to(self.model.device)
 
+    def readings(self, h: torch.Tensor) -> dict[str, float]:
+        """How much of each direction a layer-l* state carries: h . v for each unit vector v (the UI's level meters)."""
+        hf = h.float().cpu()
+        return {c: round(float(hf @ v.float().cpu()), 2) for c, v in self.vectors.items()}
+
     @torch.no_grad()
-    def hidden_coord(self, prompt: str, sliders: dict[str, float] | None = None) -> list[float]:
-        """Project the prefill final-token state at l* (optionally steered) without generating."""
+    def probe(self, prompt: str, sliders: dict[str, float] | None = None) -> dict:
+        """Map coordinate and readings of the prefill final-token state at l* (optionally steered), without generating."""
         cap: list = []
         with self.hooked(self.delta(sliders or {}), cap):
             self.model(**self.encode(prompt))
-        return project(cap[0], self.pca_mean, self.pca_components)
+        return {"coord": project(cap[0], self.pca_mean, self.pca_components), "readings": self.readings(cap[0])}
+
+    def hidden_coord(self, prompt: str, sliders: dict[str, float] | None = None) -> list[float]:
+        """Project the prefill final-token state at l* (optionally steered) without generating."""
+        return self.probe(prompt, sliders)["coord"]
 
     @torch.no_grad()
     def generate(self, prompt: str, sliders: dict[str, float] | None = None, max_new_tokens: int = 150) -> dict:
@@ -163,5 +172,6 @@ class Steerer:
             "text": self.tok.decode(new, skip_special_tokens=True).strip(),
             "tokens": int(new.shape[0]),
             "coord": project(cap[0], self.pca_mean, self.pca_components),
+            "readings": self.readings(cap[0]),
             "ms": int((time.perf_counter() - t0) * 1000),
         }

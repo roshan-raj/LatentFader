@@ -12,7 +12,12 @@ export interface ConceptMeta {
   fisher_score?: number;
   positive_points: Vec2[];
   negative_points: Vec2[];
+  /** Mean h·v̂ at the steering layer for each prompt group: where the two groups sit on the level meter. */
+  cluster_readings?: { pos: number; neg: number };
 }
+
+/** h·v̂ at the steering layer (the prompt's last token), per concept. What each level meter reads. */
+export type Readings = Record<string, number>;
 
 export interface PcaMap {
   model_id: string;
@@ -45,6 +50,7 @@ export interface DemoPrompt {
   id: string;
   prompt: string;
   baseline_coord: Vec2;
+  baseline_reading?: Readings;
   baseline_output: string;
   baseline_metrics?: Metrics;
   presets: DemoPreset[];
@@ -66,6 +72,7 @@ export interface GenerateResponse {
   steered_output: string;
   baseline_output: string | null;
   coordinates: { baseline: Vec2; steered: Vec2 };
+  readings?: { baseline: Readings; steered: Readings };
   metrics: Metrics;
 }
 

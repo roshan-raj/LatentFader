@@ -137,3 +137,9 @@ html {
 
 .track { --track-h: 220px; height: var(--track-h); }
 @media (min-width: 1024px) { .track { --track-h: 210px; } }
+
+/* Level meter: the lit fill is cut into fixed LED segments by a mask on the full-height layer,
+   so the segments stay put while the level moves. */
+.meter-leds {
+  mask-image: repeating-linear-gradient(to bottom, #000 0 3px, transparent 3px 5px);
+}

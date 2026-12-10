@@ -41,9 +41,10 @@ def handler(job: dict) -> dict:
     baseline_output = None
     if compare:
         base = STEERER.generate(prompt, None, MAX_NEW_TOKENS)
-        baseline_output, baseline_coord = base["text"], base["coord"]
+        baseline_output, baseline_coord, baseline_readings = base["text"], base["coord"], base["readings"]
     else:
-        baseline_coord = STEERER.hidden_coord(prompt)
+        probe = STEERER.probe(prompt)
+        baseline_coord, baseline_readings = probe["coord"], probe["readings"]
 
     steered = STEERER.generate(prompt, sliders, MAX_NEW_TOKENS)
     if torch.cuda.is_available():
@@ -53,6 +54,7 @@ def handler(job: dict) -> dict:
         "steered_output": steered["text"],
         "baseline_output": baseline_output,
         "coordinates": {"baseline": baseline_coord, "steered": steered["coord"]},
+        "readings": {"baseline": baseline_readings, "steered": steered["readings"]},
         "sliders": sliders,
         "metrics": {
             "inference_ms": int((time.perf_counter() - t0) * 1000),

@@ -126,8 +126,14 @@ export default function SignalPath({ pcaMap, sliders }: { pcaMap: PcaMap; slider
         <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
           <p className="order-2 max-w-[60ch] self-center text-[13px] leading-relaxed text-dim text-pretty lg:order-1">
             <span className="text-body">Why this works:</span> models seem to store ideas like “funny” as directions in this
-            state, so adding one steers the answer with no retraining, unlike abliteration, which finds a direction (usually
-            “refuse”) the same way and deletes it from the weights for good.
+            state, so adding one steers the answer with no retraining, unlike{" "}
+            <a
+              href="#abliteration"
+              className="underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-dim"
+            >
+              abliteration
+            </a>
+            , which finds a direction (usually “refuse”) the same way and deletes it from a copy of the weights.
           </p>
           <div
             key={live.length ? "on" : "off"}

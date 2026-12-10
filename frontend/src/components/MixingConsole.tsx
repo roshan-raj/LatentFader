@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { conceptColor, contrastOf, faderNote, fmt, shortName, STABLE_FRACTION } from "../explain";
-import type { ConceptMeta, PcaMap, Sliders } from "../types/steering";
-import { clampSlider } from "../utils/pcaMath";
+import type { ConceptMeta, PcaMap, Readings, Sliders } from "../types/steering";
+import { clampSlider, steeredReadings } from "../utils/pcaMath";
 
 interface Props {
   pcaMap: PcaMap;
@@ -12,6 +12,8 @@ interface Props {
   presets: { name: string; tick: string; sliders: Sliders }[];
   activePreset: string | null;
   inspect: boolean;
+  /** Each channel's reading for the unsteered prompt; null when unknown (a live prompt not run yet). */
+  start: Readings | null;
 }
 
 export default function MixingConsole(p: Props) {
@@ -23,7 +25,8 @@ export default function MixingConsole(p: Props) {
 
   const focusIndex = Math.max(0, ids.indexOf(p.focus));
   const fm = concepts[p.focus];
-  const note = faderNote(p.focus, fm, p.sliders[p.focus] ?? 0, p.pcaMap);
+  const levels = p.start ? steeredReadings(p.start, p.sliders, p.pcaMap) : null;
+  const note = faderNote(p.focus, fm, p.sliders[p.focus] ?? 0, p.pcaMap, p.start?.[p.focus]);
   const contrast = contrastOf(p.focus, fm);
   const pairs = fm.positive_points.length;
 
@@ -34,7 +37,8 @@ export default function MixingConsole(p: Props) {
           Three faders, three directions inside the model
         </h2>
         <p className="text-sm leading-relaxed text-dim text-pretty">
-          No system prompt, no fine-tuning: each fader adds a direction to the model's internal state.
+          No system prompt, no fine-tuning: each fader adds a direction to the model's internal state. The thin meter
+          beside it shows how much of that direction the state holds right now.
         </p>
       </header>
 
@@ -48,6 +52,9 @@ export default function MixingConsole(p: Props) {
             value={p.sliders[c] ?? 0}
             focused={p.focus === c}
             index={i}
+            level={levels?.[c] ?? null}
+            start={p.start?.[c] ?? null}
+            inspect={p.inspect}
             ticks={p.presets
               .map((pr) => ({ name: pr.tick, v: pr.sliders[c] ?? 0 }))
               .filter((t) => t.v !== 0)}
@@ -95,7 +102,7 @@ export default function MixingConsole(p: Props) {
         </button>
       </div>
 
-      {p.inspect && <UnderTheHood pcaMap={p.pcaMap} focus={p.focus} />}
+      {p.inspect && <UnderTheHood pcaMap={p.pcaMap} focus={p.focus} start={p.start} levels={levels} />}
 
       <p className="text-[13px] leading-relaxed text-dim text-pretty">
         <span className="font-medium text-body">Where the {shortName(p.focus, fm)} direction comes from:</span> we asked the
@@ -110,7 +117,17 @@ export default function MixingConsole(p: Props) {
  * Engineer's view for the desk: how cleanly each direction was found, and how much the three overlap.
  * Every number here is read from pca_map.json; nothing is estimated in the browser.
  */
-function UnderTheHood({ pcaMap, focus }: { pcaMap: PcaMap; focus: string }) {
+function UnderTheHood({
+  pcaMap,
+  focus,
+  start,
+  levels,
+}: {
+  pcaMap: PcaMap;
+  focus: string;
+  start: Readings | null;
+  levels: Readings | null;
+}) {
   const concepts = pcaMap.concepts;
   const ids = Object.keys(concepts);
   const scores = ids.map((c) => concepts[c].fisher_score ?? 0);
@@ -168,6 +185,37 @@ function UnderTheHood({ pcaMap, focus }: { pcaMap: PcaMap; focus: string }) {
           </p>
         </>
       )}
+
+      <h3 className="mt-4 text-[13px] font-semibold text-ink">Level meters</h3>
+      <table className="mt-2 w-full text-[12px]">
+        <thead>
+          <tr className="text-left text-dim">
+            <th scope="col" className="pb-1 font-normal" />
+            <th scope="col" className="pb-1 text-right font-normal">prompt</th>
+            <th scope="col" className="pb-1 text-right font-normal">now</th>
+            <th scope="col" className="pb-1 text-right font-normal">groups</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ids.map((c, i) => {
+            const g = concepts[c].cluster_readings;
+            return (
+              <tr key={c}>
+                <th scope="row" className="py-0.5 text-left font-normal" style={{ color: conceptColor(c, i) }}>
+                  {shortName(c, concepts[c])}
+                </th>
+                <td className="py-0.5 text-right text-body">{start ? fmt(start[c] ?? 0) : "—"}</td>
+                <td className="py-0.5 text-right font-medium text-ink">{levels ? fmt(levels[c]) : "—"}</td>
+                <td className="py-0.5 text-right text-dim">{g ? `${fmt(g.neg)} / ${fmt(g.pos)}` : "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[12px] leading-relaxed text-dim text-pretty">
+        A meter reads h·v̂: how far the state at the end of your prompt points along that direction, at layer{" "}
+        {pcaMap.target_layer}. Groups are the two prompt sets' averages. A fader adds α to its own meter and α·cos to the others.
+      </p>
     </section>
   );
 }
@@ -182,12 +230,16 @@ interface ChannelProps {
   value: number;
   focused: boolean;
   index: number;
+  /** This channel's meter now (after all faders), and for the unsteered prompt; null when unknown. */
+  level: number | null;
+  start: number | null;
+  inspect: boolean;
   ticks: { name: string; v: number }[];
   onFocus: () => void;
   onSet: (v: number) => void;
 }
 
-function Channel({ id, meta, color, value, focused, index, ticks, onFocus, onSet }: ChannelProps) {
+function Channel({ id, meta, color, value, focused, index, level, start, inspect, ticks, onFocus, onSet }: ChannelProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft == null) return;
@@ -239,7 +291,8 @@ function Channel({ id, meta, color, value, focused, index, ticks, onFocus, onSet
             }}
           />
         </div>
-        {/* scale marks on the left of the well */}
+        <LevelMeter meta={meta} color={color} level={level} start={start} toTop={toTop} />
+        {/* scale marks between the meter and the well: one scale for both */}
         {scale.map((v) => (
           <span
             key={v}
@@ -305,6 +358,77 @@ function Channel({ id, meta, color, value, focused, index, ticks, onFocus, onSet
         }}
         className="mt-2 w-16 rounded-md border border-rule-strong bg-well py-1 text-center text-[17px] font-medium text-ink outline-none focus:border-tape"
       />
+      {inspect && (
+        <span className="mt-1.5 text-[11px] leading-none text-dim">
+          meter <span className="inline-block min-w-[4ch] text-right font-medium text-body">{level != null ? fmt(level) : "—"}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The channel's level meter, on the fader's own scale: h·v̂ for the state at the end of the prompt.
+ * Lit segments run from 0 to the reading; the hollow tape square is where the unsteered prompt sits
+ * (the map's unsteered marker); the two ticks are the prompt groups' averages, coloured like their map clouds.
+ * A reading past the scale lights the clip LED at that end.
+ */
+function LevelMeter({
+  meta,
+  color,
+  level,
+  start,
+  toTop,
+}: {
+  meta: ConceptMeta;
+  color: string;
+  level: number | null;
+  start: number | null;
+  toTop: (v: number) => string;
+}) {
+  const clamp = (v: number) => Math.min(meta.alpha_max, Math.max(meta.alpha_min, v));
+  const g = meta.cluster_readings;
+  const lv = level != null ? clamp(level) : null;
+  const over = level != null && level > meta.alpha_max;
+  const under = level != null && level < meta.alpha_min;
+  const zero = toTop(0);
+  return (
+    <div
+      role="meter"
+      aria-label={`${meta.label} meter`}
+      aria-valuemin={meta.alpha_min}
+      aria-valuemax={meta.alpha_max}
+      aria-valuenow={lv ?? undefined}
+      aria-valuetext={level != null ? `${fmt(level)}${over || under ? ", past the end of the scale" : ""}` : "unknown until this prompt is run"}
+      className="absolute inset-y-0 left-[max(5px,calc(34%-30px))] w-1 -translate-x-1/2"
+    >
+      <div className="absolute inset-0 rounded-full bg-well shadow-[inset_0_1px_2px_rgb(0_0_0/0.8)]" />
+      {lv != null && (
+        <div className="meter-leds absolute inset-0">
+          <div
+            className="absolute inset-x-0"
+            style={{ top: lv >= 0 ? toTop(lv) : zero, bottom: `calc(100% - ${lv >= 0 ? zero : toTop(lv)})`, background: color }}
+          />
+        </div>
+      )}
+      {g && (
+        <>
+          <span className="absolute left-1/2 h-[2px] w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-dim" style={{ top: toTop(clamp(g.neg)) }} />
+          <span className="absolute left-1/2 h-[2px] w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ top: toTop(clamp(g.pos)), background: color }} />
+        </>
+      )}
+      {start != null && level != null && Math.abs(level - start) > 0.05 && (
+        <span
+          className="absolute left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border-2 border-tape bg-desk"
+          style={{ top: toTop(clamp(start)) }}
+        />
+      )}
+      {(over || under) && (
+        <span
+          className={`absolute left-1/2 size-1.5 -translate-x-1/2 rounded-[1px] ${over ? "-top-2.5" : "-bottom-2.5"}`}
+          style={{ background: color }}
+        />
+      )}
     </div>
   );
 }

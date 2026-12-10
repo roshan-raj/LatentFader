@@ -9,6 +9,11 @@
     9.8672,
     8.3548
    ],
+   "baseline_reading": {
+    "conciseness": -16.62,
+    "humor": -0.93,
+    "technical_depth": 8.39
+   },
    "baseline_output": "DNS (Domain Name System) is a hierarchical and decentralized naming system used to translate human-readable domain names into IP addresses that computers use to communicate over the internet. Here\u2019s a step-by-step explanation of how DNS works:\n\n### 1. **Understanding Domain Names**\n   - A domain name is a string of characters that represents a website or other resource on the internet.\n   - For example, `www.example.com` is a domain name.\n\n### 2. **IP Addresses**\n   - Every device connected to the internet has an IP address, which is a numerical label assigned to each device.\n   - An IP address is typically represented as four numbers separated by dots, like `192.168.0.1`.\n\n###",
    "baseline_metrics": {
     "inference_ms": 12028,
@@ -92,6 +97,11 @@
     10.031,
     8.8736
    ],
+   "baseline_reading": {
+    "conciseness": -16.51,
+    "humor": -0.43,
+    "technical_depth": 9.69
+   },
    "baseline_output": "Kubernetes, often referred to as \"K8s,\" is an open-source system for automating deployment, scaling, and management of containerized applications. It was originally developed by Google and is now maintained by the Cloud Native Computing Foundation (CNCF). Here\u2019s a detailed explanation of how Kubernetes works:\n\n### 1. **Container Orchestration**\n   - **Containers**: Kubernetes manages applications that are packaged in containers. Containers provide a consistent environment across different environments (development, testing, staging, production) by isolating the application's runtime dependencies.\n   - **Pods**: The smallest deployable unit in Kubernetes is a Pod. A Pod contains one or more containers that share the same network namespace and storage resources.\n\n### 2. **",
    "baseline_metrics": {
     "inference_ms": 10661,
@@ -175,6 +185,11 @@
     2.5218,
     5.4781
    ],
+   "baseline_reading": {
+    "conciseness": -9.64,
+    "humor": -3.14,
+    "technical_depth": 4.42
+   },
    "baseline_output": "The sky appears blue due to a phenomenon called Rayleigh scattering. Here's a brief explanation:\n\n1. **Sunlight Composition**: The sunlight that reaches Earth's atmosphere contains all colors of the visible spectrum, from violet to red.\n\n2. **Scattering**: When sunlight enters Earth's atmosphere, it collides with molecules and tiny particles in the air. These collisions cause the light to scatter in all directions.\n\n3. **Rayleigh Scattering**: This type of scattering occurs when light interacts with particles much smaller than the wavelength of the light. Blue light has a shorter wavelength compared to other colors like red, and it scatters more easily as it interacts with these small particles.\n\n4. **Blue Light Scattering More**: Since blue light has a",
    "baseline_metrics": {
     "inference_ms": 12159,
@@ -258,6 +273,11 @@
     8.8526,
     5.5008
    ],
+   "baseline_reading": {
+    "conciseness": -14.84,
+    "humor": 1.89,
+    "technical_depth": 7.74
+   },
    "baseline_output": "Making sourdough bread can be a rewarding process that requires patience and time, but it's also very satisfying when you get to enjoy the results! Here\u2019s a basic guide to making sourdough bread:\n\n### Ingredients:\n- **Sourdough Starter**: This is a mixture of flour and water that has been allowed to ferment for several days or weeks. It acts as the leavening agent in your bread.\n- **Flour**: Typically, all-purpose or bread flour is used.\n- **Water**: Cold water is generally preferred.\n- **Salt**: Adds flavor and helps with gluten development.\n- **Optional:** Yeast (for comparison), additional ingredients like herbs, seeds, or nuts.\n\n### Equipment:\n- Mixing bowl\n-",
    "baseline_metrics": {
     "inference_ms": 10438,
@@ -341,6 +361,11 @@
     5.6387,
     7.8877
    ],
+   "baseline_reading": {
+    "conciseness": -12.9,
+    "humor": -2.94,
+    "technical_depth": 7.6
+   },
    "baseline_output": "The fall of the Roman Empire is a complex and debated topic in history, with many contributing factors. It's important to note that historians have different theories about why it fell, and these theories often involve a combination of various elements. Here are some key factors that are commonly discussed:\n\n1. **Political Instability**: The Roman Empire became increasingly fragmented and unstable as it expanded. This fragmentation made it difficult for the central government to maintain control over its vast territories.\n\n2. **Military Overstretch**: As the empire grew, maintaining a large and effective military became increasingly challenging. The cost of sustaining such an extensive army drained the economy and led to financial instability.\n\n3. **Economic Issues**: There were significant economic problems, including inflation, currency debas",
    "baseline_metrics": {
     "inference_ms": 10545,
@@ -424,6 +449,11 @@
     10.3977,
     9.1491
    ],
+   "baseline_reading": {
+    "conciseness": -16.86,
+    "humor": -1.02,
+    "technical_depth": 9.78
+   },
    "baseline_output": "Consistent hashing is a method used to distribute keys or identifiers (like file names, URLs, or database keys) across a set of servers in a way that minimizes the number of rehashes when nodes are added or removed from the system. This is particularly useful in distributed systems where you want to maintain load balancing and fault tolerance.\n\n### How Consistent Hashing Works\n\n1. **Hash Ring Concept**:\n   - Imagine a ring (or circle) where each node is placed at a specific position on the ring.\n   - The ring is circular, meaning that if you go around the ring, you will eventually return to the starting point.\n\n2. **Hashing Keys**:\n   - Each key is hashed using a hash function.",
    "baseline_metrics": {
     "inference_ms": 10627,

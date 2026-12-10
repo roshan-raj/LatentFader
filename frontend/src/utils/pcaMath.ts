@@ -1,4 +1,21 @@
-import type { ConceptMeta, PcaMap, Sliders, Vec2 } from "../types/steering";
+import type { ConceptMeta, PcaMap, Readings, Sliders, Vec2 } from "../types/steering";
+
+/**
+ * Each level meter after steering. Also linear: a fader adds α_j·v̂_j, which moves channel c's
+ * reading h·v̂_c by α_j·cos(v̂_j, v̂_c) (exactly α_c on its own channel, since ‖v̂‖ = 1).
+ */
+export function steeredReadings(start: Readings, sliders: Sliders, pcaMap: PcaMap): Readings {
+  const out: Readings = {};
+  for (const c of Object.keys(pcaMap.concepts)) {
+    let r = start[c] ?? 0;
+    for (const [j, a] of Object.entries(sliders)) {
+      if (!a) continue;
+      r += a * (j === c ? 1 : (pcaMap.direction_cosines?.[c]?.[j] ?? 0));
+    }
+    out[c] = r;
+  }
+  return out;
+}
 
 /** Projection is linear, so steering shifts the 2D point by sum(alpha_c * u_c). O(#concepts). */
 export function steeredCoord(baseline: Vec2, sliders: Sliders, concepts: Record<string, ConceptMeta>): Vec2 {
